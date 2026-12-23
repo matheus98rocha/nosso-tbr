@@ -157,4 +157,135 @@ describe("useFocusSessionRecorder", () => {
     );
     expect(mockSuccess).toHaveBeenCalledTimes(1);
   });
+
+  it("registra a sessão mesmo quando falha ao finalizar o livro", async () => {
+    mockEdit.mockRejectedValue(new Error("edit failed"));
+    const addSession = vi.fn();
+    const savePage = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useFocusSessionRecorder({
+          sessions,
+          addSession,
+          savePage,
+        }),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.openSummary({
+        startedAt: "2026-01-01T12:00:00Z",
+        finishedAt: "2026-01-01T12:25:00Z",
+        durationSeconds: 1500,
+        mode: "timer",
+        book,
+        goalPages: 10,
+        estimatedPages: 25,
+      });
+    });
+
+    await act(async () => {
+      await result.current.confirmSummary(200);
+    });
+
+    expect(addSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookId: "book-1",
+        finishedPage: 200,
+        pagesRead: 20,
+      }),
+    );
+    expect(savePage).toHaveBeenCalledWith("book-1", 200);
+    expect(mockError).toHaveBeenCalledTimes(1);
+    expect(mockSuccess).not.toHaveBeenCalled();
+    expect(result.current.summary).toBeNull();
+  });
+
+  it("não recua a página e ignora confirmação inválida", async () => {
+    const addSession = vi.fn();
+    const savePage = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useFocusSessionRecorder({
+          sessions,
+          addSession,
+          savePage,
+        }),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.openSummary({
+        startedAt: "2026-01-01T12:00:00Z",
+        finishedAt: "2026-01-01T12:25:00Z",
+        durationSeconds: 1500,
+        mode: "timer",
+        book,
+        goalPages: 10,
+        estimatedPages: 25,
+      });
+    });
+
+    await act(async () => {
+      await result.current.confirmSummary(Number.NaN);
+    });
+
+    expect(addSession).not.toHaveBeenCalled();
+    expect(result.current.summary).not.toBeNull();
+
+    await act(async () => {
+      await result.current.confirmSummary(10);
+    });
+
+    expect(addSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        finishedPage: 180,
+        pagesRead: 0,
+      }),
+    );
+    expect(savePage).toHaveBeenCalledWith("book-1", 180);
+    expect(mockEdit).not.toHaveBeenCalled();
+  });
+
+  it("no modo livre grava as páginas informadas sem editar livro", async () => {
+    const addSession = vi.fn();
+    const savePage = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useFocusSessionRecorder({
+          sessions,
+          addSession,
+          savePage,
+        }),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.openSummary({
+        startedAt: "2026-01-01T12:00:00Z",
+        finishedAt: "2026-01-01T12:25:00Z",
+        durationSeconds: 1500,
+        mode: "stopwatch",
+        book: null,
+        goalPages: 12,
+        estimatedPages: 25,
+      });
+    });
+
+    expect(result.current.suggestedPage).toBe(12);
+
+    await act(async () => {
+      await result.current.confirmSummary(12.4);
+    });
+
+    expect(addSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookId: null,
+        pagesRead: 12,
+        finishedPage: null,
+      }),
+    );
+    expect(savePage).not.toHaveBeenCalled();
+    expect(mockEdit).not.toHaveBeenCalled();
+  });
 });
