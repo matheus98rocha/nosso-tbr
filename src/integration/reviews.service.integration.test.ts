@@ -146,4 +146,33 @@ describe("ReviewsService", () => {
       p_seen_id: "review-2",
     });
   });
+
+  it("trata lista nula de não lidas como vazia e encaminha o limite", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+
+    const unread = await new ReviewsService().listUnreadReviewCursors(5);
+
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", { p_limit: 5 });
+    expect(unread).toEqual([]);
+  });
+
+  it("propaga erro das RPCs de não lidas e de marcar o feed", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "unread failed" },
+    });
+
+    await expect(new ReviewsService().listUnreadReviewCursors()).rejects.toThrow(
+      "unread failed",
+    );
+
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "mark failed" },
+    });
+
+    await expect(new ReviewsService().markReviewFeedSeen()).rejects.toThrow(
+      "mark failed",
+    );
+  });
 });
