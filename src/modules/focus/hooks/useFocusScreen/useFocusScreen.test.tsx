@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockGetAll, mockEdit } = vi.hoisted(() => ({
   mockGetAll: vi.fn(),
@@ -66,6 +66,10 @@ describe("useFocusScreen", () => {
     window.localStorage.clear();
     mockGetAll.mockResolvedValue({ data: [book], total: 1 });
     mockEdit.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("carrega livros em leitura e calcula a velocidade padrão", async () => {
@@ -216,5 +220,56 @@ describe("useFocusScreen", () => {
     });
 
     expect(result.current.goalPages).toBe(10);
+  });
+
+  it("rejeita meta fora do livro e não grava o valor inválido", async () => {
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.books).toHaveLength(1));
+
+    act(() => {
+      result.current.onBookChange("book-1");
+    });
+    act(() => {
+      result.current.onGoalInputChange("201");
+    });
+    act(() => {
+      result.current.onGoalSubmit();
+    });
+
+    expect(result.current.goalPages).toBeNull();
+    expect(result.current.inputError).toContain("entre 1 e 200");
+  });
+
+  it("expõe falha ao carregar livros em leitura", async () => {
+    mockGetAll.mockRejectedValue(new Error("books failed"));
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksError).toBe(true));
+
+    expect(result.current.books).toEqual([]);
+  });
+
+  it("descarta sessão curta demais sem abrir o resumo", async () => {
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksLoading).toBe(false));
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.summary).toBeNull();
+    expect(result.current.status).toBe("idle");
+    expect(result.current.canFinish).toBe(false);
   });
 });
