@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requireUser } from "@/app/api/_utils/requireUser";
+import { createClient } from "@/lib/supabase/server";
 import type { RecommendationResponse } from "@/modules/aiRecommendation/types/recommendation.types";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,11 @@ function resolveBookProviderBaseUrl(): string | undefined {
 }
 
 export async function POST(request: NextRequest) {
-  let body: { user_id?: string; type?: string };
+  const supabase = await createClient();
+  const auth = await requireUser(supabase);
+  if (auth.errorResponse) return auth.errorResponse;
+
+  let body: { type?: string };
 
   try {
     body = await request.json();
@@ -26,12 +32,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const userId = body?.user_id?.trim();
   const type = body?.type?.trim();
 
-  if (!userId || !type) {
+  if (!type) {
     return NextResponse.json(
-      { error: "user_id e type são obrigatórios." },
+      { error: "type é obrigatório." },
       { status: 400 },
     );
   }
@@ -48,7 +53,7 @@ export async function POST(request: NextRequest) {
     const upstreamRes = await fetch(`${baseUrl}/ai/recommend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId, type }),
+      body: JSON.stringify({ user_id: auth.user.id, type }),
       signal: AbortSignal.timeout(60_000),
       cache: "no-store",
     });
