@@ -806,7 +806,11 @@ export type Database = {
         }[]
       }
       get_unread_review_cursors: {
-        Args: { p_limit?: number }
+        Args: {
+          p_before_created_at?: string | null
+          p_before_id?: string | null
+          p_limit?: number
+        }
         Returns: {
           created_at: string
           id: string

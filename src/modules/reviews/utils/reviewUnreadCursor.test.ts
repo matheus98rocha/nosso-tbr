@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  collectUnreadReviewCursorPages,
   haveLoadedAllUnreadReviews,
   isReviewCursorNewer,
   listUnreadReviewCursors,
@@ -37,5 +38,26 @@ describe("reviewUnreadCursor", () => {
   it("devolve a resenha mais recente da lista", () => {
     expect(newestReviewCursor([newer, older])).toEqual(newer);
     expect(newestReviewCursor([])).toBeNull();
+  });
+
+  it("junta as páginas de não lidas até a página curta", async () => {
+    const loadPage = async (before: typeof newer | null) => {
+      if (!before) return [newer, older];
+      return [];
+    };
+
+    await expect(collectUnreadReviewCursorPages(loadPage, 2, 3)).resolves.toEqual({
+      cursors: [newer, older],
+      complete: true,
+    });
+  });
+
+  it("marca o snapshot como incompleto quando o teto de páginas acaba numa página cheia", async () => {
+    const loadPage = async () => [newer, older];
+
+    await expect(collectUnreadReviewCursorPages(loadPage, 2, 2)).resolves.toEqual({
+      cursors: [newer, older, newer, older],
+      complete: false,
+    });
   });
 });

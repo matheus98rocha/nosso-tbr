@@ -79,9 +79,14 @@ export class ReviewsService {
     return mapReviewFeedPage((data ?? []) as ReviewFeedRow[], viewerUserId, limit);
   }
 
-  async listUnreadReviewCursors(limit = 200): Promise<ReviewUnreadCursor[]> {
+  async listUnreadReviewCursors(
+    limit = 200,
+    before: ReviewUnreadCursor | null = null,
+  ): Promise<ReviewUnreadCursor[]> {
     const { data, error } = await this.supabase.rpc("get_unread_review_cursors", {
       p_limit: limit,
+      p_before_created_at: before?.createdAt ?? null,
+      p_before_id: before?.id ?? null,
     });
 
     if (error) throw new Error(error.message);

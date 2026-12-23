@@ -37,3 +37,28 @@ export function newestReviewCursor(
 ): ReviewUnreadCursor | null {
   return latest[0] ?? null;
 }
+
+export async function collectUnreadReviewCursorPages(
+  loadPage: (
+    before: ReviewUnreadCursor | null,
+  ) => Promise<ReviewUnreadCursor[]>,
+  pageSize: number,
+  maxPages: number,
+): Promise<{ cursors: ReviewUnreadCursor[]; complete: boolean }> {
+  const cursors: ReviewUnreadCursor[] = [];
+  let before: ReviewUnreadCursor | null = null;
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const next = await loadPage(before);
+    cursors.push(...next);
+    if (next.length < pageSize) {
+      return { cursors, complete: true };
+    }
+    before = next[next.length - 1] ?? null;
+    if (!before) {
+      return { cursors, complete: true };
+    }
+  }
+
+  return { cursors, complete: false };
+}

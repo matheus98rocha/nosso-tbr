@@ -7,6 +7,7 @@ export { canSubmitReview, reviewContentState } from "./reviewContent";
 export { readerInitials } from "./readerInitials";
 export { reviewQueryKeys } from "./reviewQueryKeys";
 export {
+  collectUnreadReviewCursorPages,
   haveLoadedAllUnreadReviews,
   isReviewCursorNewer,
   listUnreadReviewCursors,

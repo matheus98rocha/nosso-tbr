@@ -209,7 +209,10 @@ describe("useUnreadReviewsNotice", () => {
         mutations: { retry: false },
       },
     });
-    queryClient.setQueryData(reviewQueryKeys.unreadNotice(reader.id), [newer]);
+    queryClient.setQueryData(reviewQueryKeys.unreadNotice(reader.id), {
+      cursors: [newer],
+      complete: true,
+    });
     useUserStore.setState({ user: otherReader });
     listUnreadReviewCursors.mockResolvedValue([]);
 
@@ -224,7 +227,7 @@ describe("useUnreadReviewsNotice", () => {
     expect(result.current.hasUnread).toBe(false);
     expect(
       queryClient.getQueryData(reviewQueryKeys.unreadNotice(reader.id)),
-    ).toEqual([newer]);
+    ).toEqual({ cursors: [newer], complete: true });
   });
 
   it("esconde o aviso da conta anterior enquanto a próxima ainda carrega", async () => {
@@ -257,5 +260,71 @@ describe("useUnreadReviewsNotice", () => {
     await waitFor(() => {
       expect(result.current.hasUnread).toBe(false);
     });
+  });
+
+  it("marca o feed como lido quando a página cheia de 200 é o conjunto completo", async () => {
+    const page = Array.from({ length: 200 }, (_, index) => ({
+      id: `review-${String(index).padStart(3, "0")}`,
+      createdAt: `2026-12-03T10:${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}.000Z`,
+    })).reverse();
+    listUnreadReviewCursors
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce([]);
+    const queryClient = createQueryClient();
+
+    renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: page.map((cursor) => cursor.id),
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+    expect(listUnreadReviewCursors).toHaveBeenNthCalledWith(1, 200, null);
+    expect(listUnreadReviewCursors).toHaveBeenNthCalledWith(2, 200, page[199]);
+    expect(markReviewFeedSeen).toHaveBeenCalledWith(page[0]);
+  });
+
+  it("não marca o feed enquanto ainda houver página seguinte de não lidas", async () => {
+    const firstPage = Array.from({ length: 200 }, (_, index) => ({
+      id: `review-a-${index}`,
+      createdAt: `2026-12-04T10:00:${String(index % 60).padStart(2, "0")}.000Z`,
+    }));
+    const secondPage = Array.from({ length: 200 }, (_, index) => ({
+      id: `review-b-${index}`,
+      createdAt: `2026-12-03T10:00:${String(index % 60).padStart(2, "0")}.000Z`,
+    }));
+    listUnreadReviewCursors.mockImplementation(
+      (_limit: number, before: { id: string } | null) => {
+        if (!before) return Promise.resolve(firstPage);
+        if (before.id === firstPage[199]?.id) return Promise.resolve(secondPage);
+        return Promise.resolve([]);
+      },
+    );
+    const queryClient = createQueryClient();
+
+    const pending = renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: firstPage.map((cursor) => cursor.id),
+    });
+
+    await waitFor(() => {
+      expect(pending.result.current.hasUnread).toBe(true);
+    });
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+    pending.unmount();
+
+    renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: [
+        ...firstPage.map((cursor) => cursor.id),
+        ...secondPage.map((cursor) => cursor.id),
+      ],
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+    expect(markReviewFeedSeen).toHaveBeenCalledWith(firstPage[0]);
   });
 });
