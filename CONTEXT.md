@@ -132,6 +132,10 @@ _Avoid_: favorito, estrela, voto em comentário
 Texto de até 500 caracteres escrito sobre uma resenha visível. Pode receber respostas em um nível. Uma resposta a uma resposta entra na mesma conversa, citada como resposta à pessoa. O autor do comentário e o autor da resenha podem excluí-lo.
 _Avoid_: comentário da leitura coletiva, resenha
 
+**Aviso de resenhas novas**:
+Marca no ícone de Resenhas quando há resenha visível de outro Leitor publicada depois da última leitura do feed Geral. Some quando o Leitor abre a Geral e o feed já mostrou todas essas resenhas novas. A marca de leitura fica na conta do Leitor.
+_Avoid_: notificação de novos livros, push, badge de comentário
+
 ## Foco de leitura
 
 **Foco de leitura**:

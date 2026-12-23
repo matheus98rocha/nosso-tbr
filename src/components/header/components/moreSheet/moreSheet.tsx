@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { useBottomNav } from "../../hooks/useBottomNav";
 import type { MoreSheetProps } from "../../types/moreSheet.types";
-import NavDestinationIcon from "../navDestinationIcon";
+import NavIcon from "../navIcon";
 
 export default function MoreSheet({ items, pathname }: MoreSheetProps) {
   const { isActive } = useBottomNav(pathname);
@@ -27,7 +27,7 @@ export default function MoreSheet({ items, pathname }: MoreSheetProps) {
           className="app-bottom-nav__item"
           aria-label="Abrir mais destinos"
         >
-          <NavDestinationIcon label="Mais" />
+          <NavIcon label="Mais" />
           <span>Mais</span>
         </button>
       </SheetTrigger>
@@ -58,7 +58,7 @@ export default function MoreSheet({ items, pathname }: MoreSheetProps) {
                   onClick={active ? undefined : item.action}
                   disabled={active}
                 >
-                  <NavDestinationIcon label={item.label} />
+                  <NavIcon label={item.label} />
                   {item.label}
                 </Button>
               </SheetClose>

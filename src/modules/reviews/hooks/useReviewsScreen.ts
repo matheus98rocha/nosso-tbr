@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { REVIEWS_PATH } from "@/lib/routes/reviews";
 import { UserSocialService } from "@/services/userSocial/userSocial.service";
@@ -12,6 +12,7 @@ import { openReviewBlank } from "../stores";
 import type { ReviewTab } from "../types";
 import { parseReviewTab, scopeFromTab } from "../utils";
 import { useReviewFeed } from "./useReviewFeed";
+import { useUnreadReviewsNotice } from "./useUnreadReviewsNotice";
 
 const social = new UserSocialService();
 
@@ -23,6 +24,47 @@ export function useReviewsScreen() {
   const tab = parseReviewTab(searchParams.get("aba"));
   const scope = scopeFromTab(tab);
   const feed = useReviewFeed(scope);
+  const loadedReviewIds = useMemo(
+    () => feed.reviews.map((review) => review.id),
+    [feed.reviews],
+  );
+  const notice = useUnreadReviewsNotice({
+    markSeen:
+      tab === "geral" &&
+      !feed.isLoading &&
+      !feed.isFetching &&
+      !feed.isError,
+    loadedReviewIds,
+  });
+  const unreadKey = notice.unreadIds.join(",");
+  const loadedKey = loadedReviewIds.join(",");
+  const refetchedUnreadKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (tab !== "geral" || feed.isLoading || feed.isFetching || feed.isError) {
+      return;
+    }
+
+    const missingUnread = notice.unreadIds.some(
+      (id) => !loadedReviewIds.includes(id),
+    );
+    if (!missingUnread || refetchedUnreadKey.current === unreadKey) {
+      return;
+    }
+
+    refetchedUnreadKey.current = unreadKey;
+    void feed.refetch();
+  }, [
+    feed,
+    feed.isError,
+    feed.isFetching,
+    feed.isLoading,
+    loadedKey,
+    loadedReviewIds,
+    notice.unreadIds,
+    tab,
+    unreadKey,
+  ]);
 
   const following = useQuery({
     queryKey: ["userSocial", "following", userId],

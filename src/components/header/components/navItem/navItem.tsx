@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 import { NavItemProps } from "../../types/desktopNavMenu.types";
-import NavDestinationIcon from "../navDestinationIcon";
+import NavIcon from "../navIcon";
 
 export function NavItem({ item, isActive, onPrefetch }: NavItemProps) {
   const itemClassName = useMemo(
@@ -29,7 +29,7 @@ export function NavItem({ item, isActive, onPrefetch }: NavItemProps) {
         className={itemClassName}
         aria-current={isActive ? "page" : undefined}
       >
-        <NavDestinationIcon label={item.label} />
+        <NavIcon label={item.label} />
         <span className="text-[11px] leading-none font-medium">{item.label}</span>
       </Link>
     </li>

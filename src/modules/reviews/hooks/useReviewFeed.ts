@@ -21,6 +21,8 @@ export function useReviewFeed(scope: ReviewScope) {
     queryFn: ({ pageParam }) =>
       service.listFeed(scope, pageParam, viewerUserId, REVIEW_PAGE_SIZE),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: 0,
+    refetchOnMount: true,
   });
 
   const reviews = useMemo(
@@ -35,6 +37,7 @@ export function useReviewFeed(scope: ReviewScope) {
   return {
     reviews,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     hasNextPage: Boolean(query.hasNextPage),
     isFetchingNextPage: query.isFetchingNextPage,

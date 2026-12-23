@@ -122,4 +122,83 @@ describe("ReviewsService", () => {
       },
     ]);
   });
+
+  it("lista resenhas não lidas e marca o feed como visto pelas RPCs", async () => {
+    rpc.mockResolvedValueOnce({
+      data: [{ id: "review-2", created_at: "2026-12-03T10:00:00.000Z" }],
+      error: null,
+    });
+
+    const unread = await new ReviewsService().listUnreadReviewCursors();
+
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", {
+      p_limit: 200,
+      p_before_created_at: null,
+      p_before_id: null,
+    });
+    expect(unread).toEqual([
+      { id: "review-2", createdAt: "2026-12-03T10:00:00.000Z" },
+    ]);
+
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await new ReviewsService().markReviewFeedSeen({
+      id: "review-2",
+      createdAt: "2026-12-03T10:00:00.000Z",
+    });
+    expect(rpc).toHaveBeenCalledWith("mark_review_feed_seen", {
+      p_seen_at: "2026-12-03T10:00:00.000Z",
+      p_seen_id: "review-2",
+    });
+  });
+
+  it("trata lista nula de não lidas como vazia e encaminha o limite", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+
+    const unread = await new ReviewsService().listUnreadReviewCursors(5);
+
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", {
+      p_limit: 5,
+      p_before_created_at: null,
+      p_before_id: null,
+    });
+    expect(unread).toEqual([]);
+  });
+
+  it("pede a página seguinte de não lidas pelo cursor anterior", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+
+    await new ReviewsService().listUnreadReviewCursors(200, {
+      id: "review-2",
+      createdAt: "2026-12-03T10:00:00.000Z",
+    });
+
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", {
+      p_limit: 200,
+      p_before_created_at: "2026-12-03T10:00:00.000Z",
+      p_before_id: "review-2",
+    });
+  });
+
+  it("propaga erro das RPCs de não lidas e de marcar o feed", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "unread failed" },
+    });
+
+    await expect(new ReviewsService().listUnreadReviewCursors()).rejects.toThrow(
+      "unread failed",
+    );
+
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "mark failed" },
+    });
+
+    await expect(
+      new ReviewsService().markReviewFeedSeen({
+        id: "review-2",
+        createdAt: "2026-12-03T10:00:00.000Z",
+      }),
+    ).rejects.toThrow("mark failed");
+  });
 });

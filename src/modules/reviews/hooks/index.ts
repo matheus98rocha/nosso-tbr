@@ -7,3 +7,4 @@ export { useReviewComposerForm } from "./useReviewComposerForm";
 export { useReviewFeed } from "./useReviewFeed";
 export { useReviewReaction } from "./useReviewReaction";
 export { useReviewsScreen } from "./useReviewsScreen";
+export { useUnreadReviewsNotice } from "./useUnreadReviewsNotice";
