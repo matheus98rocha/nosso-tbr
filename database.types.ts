@@ -651,6 +651,35 @@ export type Database = {
           },
         ]
       }
+      user_review_feed_reads: {
+        Row: {
+          seen_at: string
+          seen_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          seen_at?: string
+          seen_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          seen_at?: string
+          seen_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_review_feed_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_notification_preferences: {
         Row: {
           book_notifications_enabled: boolean
@@ -775,6 +804,21 @@ export type Database = {
           reader_id: string
           registered_count: number
         }[]
+      }
+      get_unread_review_cursors: {
+        Args: { p_limit?: number }
+        Returns: {
+          created_at: string
+          id: string
+        }[]
+      }
+      has_unread_reviews: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      mark_review_feed_seen: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       get_review_feed: {
         Args: {

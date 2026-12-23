@@ -17,3 +17,8 @@ export type {
   ReviewTab,
   UpsertReviewResult,
 } from "./reviews.types";
+export type {
+  ReviewUnreadCursor,
+  UnreadReviewsNotice,
+  UnreadReviewsNoticeOptions,
+} from "./reviewUnread.types";

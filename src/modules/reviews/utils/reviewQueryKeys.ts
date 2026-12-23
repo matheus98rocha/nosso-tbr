@@ -9,4 +9,6 @@ export const reviewQueryKeys = {
     ["reviews", "mine", "book", userId ?? "anonymous", bookId] as const,
   myBookIds: (userId: string) => ["reviews", "mine", "bookIds", userId] as const,
   bookOptions: (userId: string) => ["reviews", "books", userId] as const,
+  unreadNotice: (userId: string | null) =>
+    ["reviews", "unread", userId ?? "anonymous"] as const,
 };

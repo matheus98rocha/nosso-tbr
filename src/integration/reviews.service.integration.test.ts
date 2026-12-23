@@ -122,4 +122,22 @@ describe("ReviewsService", () => {
       },
     ]);
   });
+
+  it("lista resenhas não lidas e marca o feed como visto pelas RPCs", async () => {
+    rpc.mockResolvedValueOnce({
+      data: [{ id: "review-2", created_at: "2026-12-03T10:00:00.000Z" }],
+      error: null,
+    });
+
+    const unread = await new ReviewsService().listUnreadReviewCursors();
+
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", { p_limit: 30 });
+    expect(unread).toEqual([
+      { id: "review-2", createdAt: "2026-12-03T10:00:00.000Z" },
+    ]);
+
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await new ReviewsService().markReviewFeedSeen();
+    expect(rpc).toHaveBeenCalledWith("mark_review_feed_seen");
+  });
 });

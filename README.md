@@ -241,6 +241,11 @@ Abaixo um mapa das principais telas e domínios da aplicação. Sempre que uma n
 - **Perfil de membro:** mesma vitrine de leitura (com privacidade INVOKER), totais de rede, favoritos e seguir — **sem** e-mail.
 - Atividade e gêneros reusam as RPCs da Comunidade filtradas por `readerId` (`ProfileReadingService`).
 
+### 📝 Resenhas (`/reviews`)
+
+- Feed autenticado com as abas **Geral**, **Seguindo** e **Minhas resenhas**.
+- O ícone de **Resenhas** na navegação ganha um aviso quando existe resenha visível de outro leitor publicada depois da última leitura do feed Geral. O aviso some depois que a Geral já mostrou todas essas resenhas novas. A marca fica em `user_review_feed_reads`, com RPCs `get_unread_review_cursors` e `mark_review_feed_seen`.
+
 ### 🤝 Comunidade (`/community`)
 
 - Tela autenticada para **descobrir leitores** (exceto o usuário logado): avatar, nome, quantidade de livros cadastrados e lidos, livro em leitura quando houver, seguir / deixar de seguir.

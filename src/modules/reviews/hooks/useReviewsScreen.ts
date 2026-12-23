@@ -12,6 +12,7 @@ import { openReviewBlank } from "../stores";
 import type { ReviewTab } from "../types";
 import { parseReviewTab, scopeFromTab } from "../utils";
 import { useReviewFeed } from "./useReviewFeed";
+import { useUnreadReviewsNotice } from "./useUnreadReviewsNotice";
 
 const social = new UserSocialService();
 
@@ -23,6 +24,15 @@ export function useReviewsScreen() {
   const tab = parseReviewTab(searchParams.get("aba"));
   const scope = scopeFromTab(tab);
   const feed = useReviewFeed(scope);
+  const loadedReviewIds = useMemo(
+    () => feed.reviews.map((review) => review.id),
+    [feed.reviews],
+  );
+
+  useUnreadReviewsNotice({
+    markSeen: tab === "geral" && !feed.isLoading && !feed.isError,
+    loadedReviewIds,
+  });
 
   const following = useQuery({
     queryKey: ["userSocial", "following", userId],

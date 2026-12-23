@@ -16,6 +16,7 @@ import type {
   ReviewScope,
   UpsertReviewResult,
 } from "../types";
+import type { ReviewUnreadCursor } from "../types/reviewUnread.types";
 import {
   mapReviewComment,
   mapReviewFeedPage,
@@ -76,6 +77,24 @@ export class ReviewsService {
     }
 
     return mapReviewFeedPage((data ?? []) as ReviewFeedRow[], viewerUserId, limit);
+  }
+
+  async listUnreadReviewCursors(limit = 30): Promise<ReviewUnreadCursor[]> {
+    const { data, error } = await this.supabase.rpc("get_unread_review_cursors", {
+      p_limit: limit,
+    });
+
+    if (error) throw new Error(error.message);
+
+    return ((data ?? []) as { id: string; created_at: string }[]).map((row) => ({
+      id: row.id,
+      createdAt: row.created_at,
+    }));
+  }
+
+  async markReviewFeedSeen(): Promise<void> {
+    const { error } = await this.supabase.rpc("mark_review_feed_seen");
+    if (error) throw new Error(error.message);
   }
 
   async listMyBookIds(): Promise<string[]> {

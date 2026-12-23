@@ -6,6 +6,12 @@ export { invalidateReviewBookStatus } from "./invalidateReviewBookStatus";
 export { canSubmitReview, reviewContentState } from "./reviewContent";
 export { readerInitials } from "./readerInitials";
 export { reviewQueryKeys } from "./reviewQueryKeys";
+export {
+  haveLoadedAllUnreadReviews,
+  isReviewCursorNewer,
+  listUnreadReviewCursors,
+  newestReviewCursor,
+} from "./reviewUnreadCursor";
 export { toggleReviewReaction } from "./reviewReaction";
 export { reviewStatusLabel } from "./reviewStatusLabel";
 export { sortReviewBooksByStatusPriority } from "./sortReviewBooksByStatusPriority";

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useBottomNav } from "../../hooks/useBottomNav";
 import type { BottomNavProps } from "../../types/bottomNav.types";
 import MoreSheet from "../moreSheet";
-import NavDestinationIcon from "../navDestinationIcon";
+import NavIcon from "../navIcon";
 
 export default function BottomNav({
   items,
@@ -36,7 +36,7 @@ export default function BottomNav({
               if (active) event.preventDefault();
             }}
           >
-            <NavDestinationIcon label={item.label} />
+            <NavIcon label={item.label} />
             <span>{visibleLabel(item.label)}</span>
           </Link>
         );
