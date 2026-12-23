@@ -817,7 +817,7 @@ export type Database = {
         Returns: boolean
       }
       mark_review_feed_seen: {
-        Args: Record<PropertyKey, never>
+        Args: { p_seen_at: string; p_seen_id: string }
         Returns: undefined
       }
       get_review_feed: {

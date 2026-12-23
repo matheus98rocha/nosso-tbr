@@ -94,5 +94,29 @@ describe("useUnreadReviewsNotice", () => {
     await waitFor(() => {
       expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
     });
+    expect(markReviewFeedSeen).toHaveBeenCalledWith(newer);
+  });
+
+  it("não repete a marcação quando a RPC falha", async () => {
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    markReviewFeedSeen.mockRejectedValue(new Error("falhou"));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: [newer.id],
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
   });
 });

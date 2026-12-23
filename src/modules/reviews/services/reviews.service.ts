@@ -79,7 +79,7 @@ export class ReviewsService {
     return mapReviewFeedPage((data ?? []) as ReviewFeedRow[], viewerUserId, limit);
   }
 
-  async listUnreadReviewCursors(limit = 30): Promise<ReviewUnreadCursor[]> {
+  async listUnreadReviewCursors(limit = 200): Promise<ReviewUnreadCursor[]> {
     const { data, error } = await this.supabase.rpc("get_unread_review_cursors", {
       p_limit: limit,
     });
@@ -92,8 +92,11 @@ export class ReviewsService {
     }));
   }
 
-  async markReviewFeedSeen(): Promise<void> {
-    const { error } = await this.supabase.rpc("mark_review_feed_seen");
+  async markReviewFeedSeen(cursor: ReviewUnreadCursor): Promise<void> {
+    const { error } = await this.supabase.rpc("mark_review_feed_seen", {
+      p_seen_at: cursor.createdAt,
+      p_seen_id: cursor.id,
+    });
     if (error) throw new Error(error.message);
   }
 

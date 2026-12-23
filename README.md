@@ -244,7 +244,7 @@ Abaixo um mapa das principais telas e domínios da aplicação. Sempre que uma n
 ### 📝 Resenhas (`/reviews`)
 
 - Feed autenticado com as abas **Geral**, **Seguindo** e **Minhas resenhas**.
-- O ícone de **Resenhas** na navegação ganha um aviso quando existe resenha visível de outro leitor publicada depois da última leitura do feed Geral. O aviso some depois que a Geral já mostrou todas essas resenhas novas. A marca fica em `user_review_feed_reads`, com RPCs `get_unread_review_cursors` e `mark_review_feed_seen`.
+- O ícone de **Resenhas** na navegação ganha um aviso quando existe resenha visível de outro leitor publicada depois da última leitura do feed Geral. O aviso some depois que a Geral já mostrou todas essas resenhas novas. A marca fica em `user_review_feed_reads`, com RPCs `get_unread_review_cursors` e `mark_review_feed_seen(p_seen_at, p_seen_id)`, avançando só até a resenha que o feed mostrou.
 
 ### 🤝 Comunidade (`/community`)
 

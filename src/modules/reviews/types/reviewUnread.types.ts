@@ -9,4 +9,5 @@ export type UnreadReviewsNoticeOptions = {
 
 export type UnreadReviewsNotice = {
   hasUnread: boolean;
+  unreadIds: string[];
 };

@@ -131,13 +131,19 @@ describe("ReviewsService", () => {
 
     const unread = await new ReviewsService().listUnreadReviewCursors();
 
-    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", { p_limit: 30 });
+    expect(rpc).toHaveBeenCalledWith("get_unread_review_cursors", { p_limit: 200 });
     expect(unread).toEqual([
       { id: "review-2", createdAt: "2026-12-03T10:00:00.000Z" },
     ]);
 
     rpc.mockResolvedValueOnce({ data: null, error: null });
-    await new ReviewsService().markReviewFeedSeen();
-    expect(rpc).toHaveBeenCalledWith("mark_review_feed_seen");
+    await new ReviewsService().markReviewFeedSeen({
+      id: "review-2",
+      createdAt: "2026-12-03T10:00:00.000Z",
+    });
+    expect(rpc).toHaveBeenCalledWith("mark_review_feed_seen", {
+      p_seen_at: "2026-12-03T10:00:00.000Z",
+      p_seen_id: "review-2",
+    });
   });
 });

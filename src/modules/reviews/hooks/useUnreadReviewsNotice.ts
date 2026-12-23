@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { useUserStore } from "@/stores/userStore";
 
@@ -11,9 +11,13 @@ import type {
   UnreadReviewsNoticeOptions,
 } from "../types/reviewUnread.types";
 import { reviewQueryKeys } from "../utils";
-import { haveLoadedAllUnreadReviews } from "../utils/reviewUnreadCursor";
+import {
+  haveLoadedAllUnreadReviews,
+  newestReviewCursor,
+} from "../utils/reviewUnreadCursor";
 
 const service = new ReviewsService();
+const UNREAD_CURSOR_LIMIT = 200;
 
 export function useUnreadReviewsNotice(
   options: UnreadReviewsNoticeOptions = {},
@@ -22,10 +26,11 @@ export function useUnreadReviewsNotice(
   const loadedReviewIds = options.loadedReviewIds ?? [];
   const userId = useUserStore((state) => state.user?.id ?? null);
   const queryClient = useQueryClient();
+  const failedMarkKey = useRef<string | null>(null);
 
   const query = useQuery({
     queryKey: reviewQueryKeys.unreadNotice(userId),
-    queryFn: () => service.listUnreadReviewCursors(),
+    queryFn: () => service.listUnreadReviewCursors(UNREAD_CURSOR_LIMIT),
     enabled: Boolean(userId),
     staleTime: 15_000,
     refetchInterval: 30_000,
@@ -33,15 +38,23 @@ export function useUnreadReviewsNotice(
   });
 
   const unread = useMemo(() => query.data ?? [], [query.data]);
+  const unreadIds = useMemo(() => unread.map((cursor) => cursor.id), [unread]);
   const hasUnread = Boolean(userId) && query.isSuccess && unread.length > 0;
   const loadedKey = loadedReviewIds.join(",");
+  const unreadKey = unreadIds.join(",");
+  const unreadSnapshotComplete = unread.length < UNREAD_CURSOR_LIMIT;
 
   const { isPending: isMarkingSeen, mutate: markFeedSeen } = useMutation({
-    mutationFn: () => service.markReviewFeedSeen(),
+    mutationFn: (cursor: { createdAt: string; id: string }) =>
+      service.markReviewFeedSeen(cursor),
     onSuccess: () => {
+      failedMarkKey.current = null;
       void queryClient.invalidateQueries({
         queryKey: reviewQueryKeys.unreadNotice(userId),
       });
+    },
+    onError: () => {
+      failedMarkKey.current = unreadKey;
     },
   });
 
@@ -50,15 +63,24 @@ export function useUnreadReviewsNotice(
       return;
     }
 
+    if (!unreadSnapshotComplete) {
+      return;
+    }
+
     if (!haveLoadedAllUnreadReviews(unread, loadedReviewIds)) {
       return;
     }
 
-    if (isMarkingSeen) {
+    if (isMarkingSeen || failedMarkKey.current === unreadKey) {
       return;
     }
 
-    markFeedSeen();
+    const cursor = newestReviewCursor(unread);
+    if (!cursor) {
+      return;
+    }
+
+    markFeedSeen(cursor);
   }, [
     isMarkingSeen,
     loadedKey,
@@ -67,8 +89,13 @@ export function useUnreadReviewsNotice(
     markSeen,
     query.isSuccess,
     unread,
+    unreadKey,
+    unreadSnapshotComplete,
     userId,
   ]);
 
-  return useMemo(() => ({ hasUnread }), [hasUnread]);
+  return useMemo(
+    () => ({ hasUnread, unreadIds }),
+    [hasUnread, unreadIds],
+  );
 }
