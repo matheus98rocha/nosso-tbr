@@ -37,7 +37,7 @@ describe("review feed reads migration contract", () => {
   });
 
   it("restringe leitura e escrita ao próprio leitor e não abre para anon", async () => {
-    const sql = await readFile(migrationPath, "utf8");
+    const sql = await readFile(initialMigrationPath, "utf8");
 
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("WITH CHECK (user_id = auth.uid())");
@@ -47,30 +47,31 @@ describe("review feed reads migration contract", () => {
   });
 
   it("lista não lidas com INVOKER, ignora a própria resenha e limita a página", async () => {
-    const sql = await readFile(migrationPath, "utf8");
-    const unread = functionSql(sql, "get_unread_review_cursors");
-    const seen = functionSql(sql, "has_unread_reviews");
+    const initialSql = await readFile(initialMigrationPath, "utf8");
+    const cursorSql = await readFile(cursorMigrationPath, "utf8");
+    const unread = functionSql(cursorSql, "get_unread_review_cursors");
+    const seen = functionSql(initialSql, "has_unread_reviews");
 
     expect(unread).toContain("SECURITY INVOKER");
     expect(unread).not.toContain("SECURITY DEFINER");
     expect(unread).toContain("IF auth.uid() IS NULL THEN");
-    expect(unread).toContain("LEAST(GREATEST(COALESCE(p_limit, 30), 1), 30)");
+    expect(unread).toContain("LEAST(GREATEST(COALESCE(p_limit, 200), 1), 200)");
     expect(unread).toContain("r.user_id <> auth.uid()");
     expect(unread).toContain("r.created_at > s.seen_at");
     expect(unread).toContain("s.seen_id IS NULL OR r.id > s.seen_id");
     expect(unread).toContain("ORDER BY r.created_at DESC, r.id DESC");
     expect(seen).toContain("SECURITY INVOKER");
     expect(seen).not.toContain("SECURITY DEFINER");
-    expect(sql).toContain(
+    expect(cursorSql).toContain(
       "REVOKE ALL ON FUNCTION public.get_unread_review_cursors(integer) FROM PUBLIC",
     );
-    expect(sql).toContain(
+    expect(cursorSql).toContain(
       "GRANT EXECUTE ON FUNCTION public.get_unread_review_cursors(integer) TO authenticated",
     );
   });
 
   it("só avança a marca de leitura e exige sessão para gravar", async () => {
-    const sql = await readFile(migrationPath, "utf8");
+    const sql = await readFile(cursorMigrationPath, "utf8");
     const mark = functionSql(sql, "mark_review_feed_seen");
 
     expect(mark).toContain("SECURITY INVOKER");
@@ -80,12 +81,12 @@ describe("review feed reads migration contract", () => {
     expect(mark).toContain("public.user_review_feed_reads.seen_at < EXCLUDED.seen_at");
     expect(mark).toContain("public.user_review_feed_reads.seen_id < EXCLUDED.seen_id");
     expect(sql).toContain(
-      "REVOKE ALL ON FUNCTION public.mark_review_feed_seen() FROM PUBLIC",
+      "REVOKE ALL ON FUNCTION public.mark_review_feed_seen(timestamptz, uuid) FROM PUBLIC",
     );
   });
 
   it("inicia contas existentes e novas em dia, sem badge retroativo", async () => {
-    const sql = await readFile(migrationPath, "utf8");
+    const sql = await readFile(initialMigrationPath, "utf8");
     const seed = functionSql(sql, "seed_user_review_feed_read");
 
     expect(sql).toContain("INSERT INTO public.user_review_feed_reads (user_id, seen_at)");

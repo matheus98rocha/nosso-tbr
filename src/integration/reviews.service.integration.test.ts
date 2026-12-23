@@ -171,8 +171,11 @@ describe("ReviewsService", () => {
       error: { message: "mark failed" },
     });
 
-    await expect(new ReviewsService().markReviewFeedSeen()).rejects.toThrow(
-      "mark failed",
-    );
+    await expect(
+      new ReviewsService().markReviewFeedSeen({
+        id: "review-2",
+        createdAt: "2026-12-03T10:00:00.000Z",
+      }),
+    ).rejects.toThrow("mark failed");
   });
 });

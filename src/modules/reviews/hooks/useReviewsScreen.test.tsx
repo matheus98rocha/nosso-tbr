@@ -15,6 +15,7 @@ const { feedState, useReviewFeed, useUnreadReviewsNotice, getFollowingIds } =
     feedState: {
       reviews: [] as { id: string }[],
       isLoading: false,
+      isFetching: false,
       isError: false,
       hasNextPage: false,
       isFetchingNextPage: false,
@@ -22,7 +23,7 @@ const { feedState, useReviewFeed, useUnreadReviewsNotice, getFollowingIds } =
       refetch: vi.fn(),
     },
     useReviewFeed: vi.fn(),
-    useUnreadReviewsNotice: vi.fn(() => ({ hasUnread: false })),
+    useUnreadReviewsNotice: vi.fn(() => ({ hasUnread: false, unreadIds: [] })),
     getFollowingIds: vi.fn(),
   }));
 
@@ -56,6 +57,7 @@ describe("useReviewsScreen", () => {
   beforeEach(() => {
     feedState.reviews = [{ id: "review-1" }, { id: "review-2" }];
     feedState.isLoading = false;
+    feedState.isFetching = false;
     feedState.isError = false;
     useReviewFeed.mockReset();
     useReviewFeed.mockImplementation(() => feedState);
@@ -132,6 +134,21 @@ describe("useReviewsScreen", () => {
 
     await waitFor(() => {
       expect(failed.result.current.feed.isError).toBe(true);
+    });
+
+    expect(useUnreadReviewsNotice).toHaveBeenCalledWith({
+      markSeen: false,
+      loadedReviewIds: ["review-1", "review-2"],
+    });
+    failed.unmount();
+
+    useUnreadReviewsNotice.mockClear();
+    feedState.isError = false;
+    feedState.isFetching = true;
+    const fetching = renderScreen();
+
+    await waitFor(() => {
+      expect(fetching.result.current.feed.isFetching).toBe(true);
     });
 
     expect(useUnreadReviewsNotice).toHaveBeenCalledWith({
