@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUserStore } from "@/stores/userStore";
 import type { User } from "@/types/user.types";
 
+import { reviewQueryKeys } from "../utils";
 import { useUnreadReviewsNotice } from "./useUnreadReviewsNotice";
 
 const { listUnreadReviewCursors, markReviewFeedSeen } = vi.hoisted(() => ({
@@ -21,7 +22,17 @@ vi.mock("../services", () => ({
 }));
 
 const reader = { id: "reader-1" } as User;
+const otherReader = { id: "reader-2" } as User;
 const newer = { id: "review-new", createdAt: "2026-12-03T10:00:00.000Z" };
+
+function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+}
 
 function renderNotice(
   queryClient: QueryClient,
@@ -43,9 +54,7 @@ describe("useUnreadReviewsNotice", () => {
 
   it("marca novidade quando o banco devolve resenha não lida", async () => {
     listUnreadReviewCursors.mockResolvedValue([newer]);
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = createQueryClient();
 
     const { result } = renderNotice(queryClient);
 
@@ -56,9 +65,7 @@ describe("useUnreadReviewsNotice", () => {
 
   it("não marca novidade quando não há resenha pendente", async () => {
     listUnreadReviewCursors.mockResolvedValue([]);
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = createQueryClient();
 
     const { result } = renderNotice(queryClient);
 
@@ -69,11 +76,35 @@ describe("useUnreadReviewsNotice", () => {
     expect(result.current.hasUnread).toBe(false);
   });
 
+  it("não consulta o banco nem marca novidade sem sessão", async () => {
+    useUserStore.setState({ user: null });
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    const queryClient = createQueryClient();
+
+    const { result } = renderNotice(queryClient);
+
+    expect(result.current.hasUnread).toBe(false);
+    expect(listUnreadReviewCursors).not.toHaveBeenCalled();
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+  });
+
+  it("não marca novidade quando a consulta falha", async () => {
+    listUnreadReviewCursors.mockRejectedValue(new Error("rpc failed"));
+    const queryClient = createQueryClient();
+
+    const { result } = renderNotice(queryClient);
+
+    await waitFor(() => {
+      expect(listUnreadReviewCursors).toHaveBeenCalled();
+    });
+
+    expect(result.current.hasUnread).toBe(false);
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+  });
+
   it("só marca o feed como lido depois que todas as resenhas novas apareceram", async () => {
     listUnreadReviewCursors.mockResolvedValue([newer]);
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = createQueryClient();
 
     const pending = renderNotice(queryClient, {
       markSeen: true,
@@ -93,6 +124,114 @@ describe("useUnreadReviewsNotice", () => {
 
     await waitFor(() => {
       expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("não marca o feed como lido no ícone, mesmo com as resenhas já carregadas", async () => {
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    const queryClient = createQueryClient();
+
+    const { result } = renderNotice(queryClient, {
+      loadedReviewIds: [newer.id],
+    });
+
+    await waitFor(() => {
+      expect(result.current.hasUnread).toBe(true);
+    });
+
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+  });
+
+  it("esconde o aviso depois de marcar o feed como lido", async () => {
+    listUnreadReviewCursors
+      .mockResolvedValueOnce([newer])
+      .mockResolvedValueOnce([]);
+    const queryClient = createQueryClient();
+
+    const { result } = renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: [newer.id],
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(result.current.hasUnread).toBe(false);
+    });
+  });
+
+  it("mantém o aviso quando falha ao marcar o feed como lido", async () => {
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    markReviewFeedSeen.mockRejectedValue(new Error("mark failed"));
+    const queryClient = createQueryClient();
+
+    const { result } = renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: [newer.id],
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+
+    expect(result.current.hasUnread).toBe(true);
+  });
+
+  it("não reaproveita o aviso em cache de outra conta", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: 120_000, refetchOnMount: false },
+        mutations: { retry: false },
+      },
+    });
+    queryClient.setQueryData(reviewQueryKeys.unreadNotice(reader.id), [newer]);
+    useUserStore.setState({ user: otherReader });
+    listUnreadReviewCursors.mockResolvedValue([]);
+
+    const { result } = renderNotice(queryClient);
+
+    expect(result.current.hasUnread).toBe(false);
+
+    await waitFor(() => {
+      expect(listUnreadReviewCursors).toHaveBeenCalled();
+    });
+
+    expect(result.current.hasUnread).toBe(false);
+    expect(
+      queryClient.getQueryData(reviewQueryKeys.unreadNotice(reader.id)),
+    ).toEqual([newer]);
+  });
+
+  it("esconde o aviso da conta anterior enquanto a próxima ainda carrega", async () => {
+    listUnreadReviewCursors.mockResolvedValueOnce([newer]);
+    const queryClient = createQueryClient();
+    const { result } = renderNotice(queryClient);
+
+    await waitFor(() => {
+      expect(result.current.hasUnread).toBe(true);
+    });
+
+    let resolveNext: (value: typeof newer[]) => void = () => undefined;
+    listUnreadReviewCursors.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveNext = resolve;
+        }),
+    );
+
+    act(() => {
+      useUserStore.setState({ user: otherReader });
+    });
+
+    expect(result.current.hasUnread).toBe(false);
+
+    await act(async () => {
+      resolveNext([]);
+    });
+
+    await waitFor(() => {
+      expect(result.current.hasUnread).toBe(false);
     });
   });
 });

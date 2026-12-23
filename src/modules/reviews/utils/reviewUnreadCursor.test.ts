@@ -20,6 +20,8 @@ describe("reviewUnreadCursor", () => {
     expect(isReviewCursorNewer(newer, older)).toBe(true);
     expect(isReviewCursorNewer(older, newer)).toBe(false);
     expect(isReviewCursorNewer(sameTimeLaterId, newer)).toBe(true);
+    expect(isReviewCursorNewer(newer, sameTimeLaterId)).toBe(false);
+    expect(isReviewCursorNewer(newer, newer)).toBe(false);
   });
 
   it("lista só as resenhas posteriores à última visita", () => {
