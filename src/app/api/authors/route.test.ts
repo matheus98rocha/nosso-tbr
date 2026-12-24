@@ -124,6 +124,31 @@ describe("POST /api/authors", () => {
       expect(insert).toHaveBeenCalledWith({ name: "José Saramago" });
     });
 
+    it("retorna 409 quando o nome duplicado chega com espaços nas pontas", async () => {
+      const single = vi.fn().mockResolvedValue({
+        data: null,
+        error: { code: "23505", message: "duplicate key value" },
+      });
+      const select = vi.fn(() => ({ single }));
+      const insert = vi.fn(() => ({ select }));
+      const client: Client = {
+        auth: authLogged("u1"),
+        from: vi.fn(() => ({ insert })),
+      };
+      const route = await loadRoute(client);
+      const res = await route.POST(
+        new Request("http://localhost", {
+          method: "POST",
+          body: JSON.stringify({ name: "  Colleen Hoover  " }),
+        }),
+      );
+      expect(res.status).toBe(409);
+      expect(insert).toHaveBeenCalledWith({ name: "Colleen Hoover" });
+      await expect(res.json()).resolves.toEqual({
+        error: "Já existe um autor com esse nome.",
+      });
+    });
+
     it("retorna 409 quando o nome já existe", async () => {
       const single = vi.fn().mockResolvedValue({
         data: null,
