@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(22);
+SELECT plan(27);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -58,6 +58,19 @@ VALUES
     '00000000-0000-4000-8000-000000000081',
     90,
     ARRAY['00000000-0000-4000-8000-000000000081']::uuid[],
+    'abandoned',
+    '00000000-0000-4000-8000-000000000081'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000284',
+    'Sala abandonada',
+    '00000000-0000-4000-8000-000000000181',
+    '00000000-0000-4000-8000-000000000081',
+    160,
+    ARRAY[
+      '00000000-0000-4000-8000-000000000081',
+      '00000000-0000-4000-8000-000000000082'
+    ]::uuid[],
     'abandoned',
     '00000000-0000-4000-8000-000000000081'
   );
@@ -368,9 +381,99 @@ SELECT is(
     SELECT stars
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000282'
+      AND user_id = '00000000-0000-4000-8000-000000000081'
   ),
   2::smallint,
   'saving the private rating updates the review stars'
+);
+
+SELECT is(
+  (
+    SELECT reading_status::text
+    FROM public.book_reviews
+    WHERE book_id = '00000000-0000-4000-8000-000000000282'
+      AND user_id = '00000000-0000-4000-8000-000000000081'
+  ),
+  'finished',
+  'saving the private rating keeps the stored review status'
+);
+
+SELECT is(
+  pg_temp.review_as(
+    '00000000-0000-4000-8000-000000000082',
+    $sql$
+      INSERT INTO public.book_reviews (user_id, book_id, stars, content)
+      VALUES (
+        '00000000-0000-4000-8000-000000000082',
+        '00000000-0000-4000-8000-000000000282',
+        NULL,
+        'Li junto'
+      )
+    $sql$
+  ),
+  'ok',
+  'a participant can publish a finished review without stars'
+);
+
+RESET ROLE;
+
+INSERT INTO public.book_reading_ratings (user_id, book_id, stars)
+VALUES (
+  '00000000-0000-4000-8000-000000000082',
+  '00000000-0000-4000-8000-000000000282',
+  5
+);
+
+SELECT is(
+  (
+    SELECT stars
+    FROM public.book_reviews
+    WHERE book_id = '00000000-0000-4000-8000-000000000282'
+      AND user_id = '00000000-0000-4000-8000-000000000082'
+  ),
+  NULL,
+  'saving the private rating leaves a starless review without stars'
+);
+
+SELECT is(
+  pg_temp.review_as(
+    '00000000-0000-4000-8000-000000000081',
+    $sql$
+      INSERT INTO public.book_reviews (user_id, book_id, stars, content)
+      VALUES (
+        '00000000-0000-4000-8000-000000000081',
+        '00000000-0000-4000-8000-000000000284',
+        4,
+        'Paramos juntos'
+      )
+    $sql$
+  ),
+  'ok',
+  'a participant can publish a starred review while the shared book is abandoned'
+);
+
+RESET ROLE;
+
+SELECT pg_temp.review_as(
+  '00000000-0000-4000-8000-000000000082',
+  $sql$
+    UPDATE public.books
+    SET status = 'finished'
+    WHERE id = '00000000-0000-4000-8000-000000000284'
+  $sql$
+);
+
+RESET ROLE;
+
+SELECT is(
+  (
+    SELECT stars
+    FROM public.book_reading_ratings
+    WHERE user_id = '00000000-0000-4000-8000-000000000081'
+      AND book_id = '00000000-0000-4000-8000-000000000284'
+  ),
+  4::smallint,
+  'finishing a shared book copies the other reviewer stars into the private rating'
 );
 
 SELECT is(

@@ -85,6 +85,7 @@ export default function ReviewComposerDialog() {
                   disabled={form.isSaving || form.isLoadingExisting}
                   ariaOwnsSuffix={form.book.id}
                   onPick={form.setStars}
+                  onClear={form.clearStars}
                 />
               </div>
             ) : null}

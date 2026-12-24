@@ -34,6 +34,14 @@ BEGIN
   END IF;
 
   NEW.content := btrim(NEW.content);
+
+  IF TG_OP = 'UPDATE'
+    AND current_setting('nosso.review_stars_from_rating', true) = '1' THEN
+    NEW.reading_status := OLD.reading_status;
+    NEW.updated_at := OLD.updated_at;
+    RETURN NEW;
+  END IF;
+
   NEW.reading_status := v_status;
 
   IF TG_OP = 'UPDATE' AND (
@@ -54,11 +62,16 @@ SECURITY INVOKER
 SET search_path = public
 AS $$
 BEGIN
+  PERFORM set_config('nosso.review_stars_from_rating', '1', true);
+
   UPDATE public.book_reviews
   SET stars = NEW.stars
   WHERE user_id = NEW.user_id
     AND book_id = NEW.book_id
+    AND stars IS NOT NULL
     AND stars IS DISTINCT FROM NEW.stars;
+
+  PERFORM set_config('nosso.review_stars_from_rating', '0', true);
 
   RETURN NEW;
 END;
@@ -102,7 +115,7 @@ CREATE TRIGGER book_reviews_sync_rating_stars
 CREATE OR REPLACE FUNCTION public.books_sync_review_rating_on_finish()
 RETURNS trigger
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
@@ -114,7 +127,6 @@ BEGIN
   SELECT r.user_id, r.book_id, r.stars
   FROM public.book_reviews AS r
   WHERE r.book_id = NEW.id
-    AND r.user_id = auth.uid()
     AND r.stars IS NOT NULL
   ON CONFLICT (user_id, book_id)
   DO UPDATE SET stars = EXCLUDED.stars
@@ -123,6 +135,8 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.books_sync_review_rating_on_finish() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS books_sync_review_rating_on_finish ON public.books;
 

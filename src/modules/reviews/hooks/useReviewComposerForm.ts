@@ -189,6 +189,12 @@ export function useReviewComposerForm() {
     [currentStatus],
   );
 
+  const clearStars = useCallback(() => {
+    if (!reviewStarsAvailable(currentStatus)) return;
+    touched.current = true;
+    setStars(null);
+  }, [currentStatus]);
+
   const updateContent = useCallback((next: string) => {
     touched.current = true;
     setContent(next);
@@ -202,6 +208,7 @@ export function useReviewComposerForm() {
     stars,
     starsAvailable,
     setStars: pickStars,
+    clearStars,
     content,
     setContent: updateContent,
     contentState,

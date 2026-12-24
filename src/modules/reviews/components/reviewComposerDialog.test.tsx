@@ -66,6 +66,30 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByText(/Livro privado/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "4 estrelas" }));
     expect(screen.getByRole("button", { name: "Salvar avaliação" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "4 estrelas" }));
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
+  });
+
+  it("publica a resenha depois de tirar as estrelas", async () => {
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: "Tolkien",
+        imageUrl: null,
+        status: "finished",
+        isSolo: false,
+      },
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
+    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
+    await user.type(screen.getByLabelText("O que você achou"), "Sem nota");
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
   });
 
   it("libera publicação sem estrelas quando o livro foi abandonado", async () => {
