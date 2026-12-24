@@ -45,5 +45,5 @@ export function currentBookStatus(status: string): CurrentBookStatusPresentation
 }
 
 export function reviewStarsAvailable(status: string) {
-  return status === "finished";
+  return status in PRESENTATION;
 }

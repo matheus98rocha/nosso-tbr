@@ -57,8 +57,11 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (book.status !== "finished") {
-    return NextResponse.json({ error: REVIEWS_COPY.starsLocked }, { status: 400 });
+  if (!content && book.status !== "finished") {
+    return NextResponse.json(
+      { error: REVIEWS_COPY.reviewNeedsText },
+      { status: 400 },
+    );
   }
 
   let reviewId: string | null = null;

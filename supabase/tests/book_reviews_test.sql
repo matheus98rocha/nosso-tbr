@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(15);
+SELECT plan(16);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -88,11 +88,21 @@ SELECT is(
       )
     $sql$
   ),
-  'P0001',
-  'a participant cannot publish a review before the book is finished'
+  'ok',
+  'a participant can publish a review while the book is still being read'
 );
 
 RESET ROLE;
+
+SELECT is(
+  (
+    SELECT reading_status::text
+    FROM public.book_reviews
+    WHERE book_id = '00000000-0000-4000-8000-000000000281'
+  ),
+  'reading',
+  'the stored status is the book status at write time'
+);
 
 UPDATE public.books
 SET status = 'finished'
@@ -102,17 +112,14 @@ SELECT is(
   pg_temp.review_as(
     '00000000-0000-4000-8000-000000000081',
     $sql$
-      INSERT INTO public.book_reviews (user_id, book_id, stars, content)
-      VALUES (
-        '00000000-0000-4000-8000-000000000081',
-        '00000000-0000-4000-8000-000000000281',
-        5,
-        '  Gostei do meio  '
-      )
+      UPDATE public.book_reviews
+      SET content = 'Terminei e gostei'
+      WHERE user_id = '00000000-0000-4000-8000-000000000081'
+        AND book_id = '00000000-0000-4000-8000-000000000281'
     $sql$
   ),
   'ok',
-  'a participant can publish a review after finishing the book'
+  'a participant can edit the review after finishing the book'
 );
 
 RESET ROLE;
@@ -124,7 +131,7 @@ SELECT is(
     WHERE book_id = '00000000-0000-4000-8000-000000000281'
   ),
   'finished',
-  'the stored status is the book status at write time'
+  'editing the review stores the current book status'
 );
 
 SELECT is(
@@ -287,13 +294,13 @@ SELECT is(
     '00000000-0000-4000-8000-000000000081',
     $sql$
       UPDATE public.book_reviews
-      SET stars = 1
+      SET stars = 1, content = 'Leitura em grupo, pausada'
       WHERE user_id = '00000000-0000-4000-8000-000000000081'
         AND book_id = '00000000-0000-4000-8000-000000000282'
     $sql$
   ),
-  'P0001',
-  'a rating change after the book leaves finished does not rewrite the review'
+  'ok',
+  'a participant can edit the review after the book leaves finished'
 );
 
 RESET ROLE;
@@ -304,8 +311,8 @@ SELECT is(
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000282'
   ),
-  'finished:2',
-  'the published note keeps the stars from when the book was finished'
+  'paused:1',
+  'editing the review stores the current paused status and stars'
 );
 
 DO $$

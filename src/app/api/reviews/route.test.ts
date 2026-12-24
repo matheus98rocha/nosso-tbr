@@ -104,7 +104,7 @@ describe("PUT /api/reviews", () => {
     expect(response.status).toBe(403);
   });
 
-  it("recusa a nota quando a leitura não está finalizada", async () => {
+  it("publica a resenha quando a leitura ainda está em andamento", async () => {
     const client = clientFor({
       book: {
         status: "reading",
@@ -115,24 +115,18 @@ describe("PUT /api/reviews", () => {
     });
     const route = await loadRoute(client);
     const response = await route.PUT(put({ bookId: BOOK_ID, stars: 4, content: "Texto" }));
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({
-      error: "As estrelas ficam disponíveis quando a leitura está finalizada.",
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      published: true,
+      reviewId: "review-1",
+      stars: 4,
     });
-    expect(client.from).not.toHaveBeenCalledWith("book_reviews");
+    expect(client.from).toHaveBeenCalledWith("book_reviews");
     expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
   });
 
-  it("recusa a nota em qualquer status que não seja leitura finalizada", async () => {
-    const statuses: Array<string | null> = [
-      "paused",
-      "abandoned",
-      "planned",
-      "not_started",
-      "Finished",
-      "",
-      null,
-    ];
+  it("publica a resenha em qualquer status da leitura", async () => {
+    const statuses = ["paused", "abandoned", "planned", "not_started"] as const;
 
     for (const status of statuses) {
       const client = clientFor({
@@ -145,16 +139,13 @@ describe("PUT /api/reviews", () => {
       });
       const route = await loadRoute(client);
       const response = await route.PUT(put({ bookId: BOOK_ID, stars: 4, content: "Texto" }));
-      expect(response.status, `status ${String(status)}`).toBe(400);
-      await expect(response.json()).resolves.toMatchObject({
-        error: "As estrelas ficam disponíveis quando a leitura está finalizada.",
-      });
-      expect(client.from).not.toHaveBeenCalledWith("book_reviews");
+      expect(response.status, `status ${status}`).toBe(200);
+      expect(client.from).toHaveBeenCalledWith("book_reviews");
       expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
     }
   });
 
-  it("recusa a nota mesmo com texto em branco quando a leitura não terminou", async () => {
+  it("recusa texto em branco quando a leitura não terminou", async () => {
     const client = clientFor({
       book: {
         status: "paused",
@@ -167,7 +158,7 @@ describe("PUT /api/reviews", () => {
     const response = await route.PUT(put({ bookId: BOOK_ID, stars: 4, content: "   " }));
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({
-      error: "As estrelas ficam disponíveis quando a leitura está finalizada.",
+      error: "Escreva o texto para publicar a resenha.",
     });
     expect(client.from).not.toHaveBeenCalledWith("book_reviews");
     expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");

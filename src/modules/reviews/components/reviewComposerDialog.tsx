@@ -85,9 +85,6 @@ export default function ReviewComposerDialog() {
                 ariaOwnsSuffix={form.book.id}
                 onPick={form.setStars}
               />
-              {form.starsAvailable ? null : (
-                <p className="text-sm text-muted-foreground">{REVIEWS_COPY.starsLocked}</p>
-              )}
             </div>
             <div className="space-y-2">
               <label htmlFor="review-content" className="text-sm font-medium">

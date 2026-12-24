@@ -69,7 +69,7 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByRole("button", { name: "Salvar avaliação" })).toBeEnabled();
   });
 
-  it("bloqueia as estrelas quando a leitura não está finalizada", async () => {
+  it("libera estrelas e publicação quando a leitura ainda está em andamento", async () => {
     useReviewComposerStore.setState({
       open: true,
       mode: "compose",
@@ -86,11 +86,9 @@ describe("ReviewComposerDialog", () => {
     renderDialog();
 
     expect(screen.getByText("Lendo agora")).toBeInTheDocument();
-    expect(
-      screen.getByText("As estrelas ficam disponíveis quando a leitura está finalizada."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "5 estrelas (ótima)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "5 estrelas (ótima)" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
     await user.type(screen.getByLabelText("O que você achou"), "Ainda lendo");
-    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
   });
 });

@@ -31,7 +31,11 @@ export function canSubmitReview(input: {
     starsAvailable && input.stars !== null && input.stars >= 1 && input.stars <= 5;
   const text = input.content.trim();
   const publishesReview = starsOk && text.length > 0;
-  const savesRatingOnly = input.mode === "finish" && starsOk && text.length === 0;
+  const savesRatingOnly =
+    input.mode === "finish" &&
+    input.bookStatus === "finished" &&
+    starsOk &&
+    text.length === 0;
 
   return {
     publishesReview,
