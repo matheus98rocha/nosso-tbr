@@ -357,28 +357,40 @@ export function useFocusScreen(): FocusScreenViewModel {
     [commitPageRange, currentPageInput],
   );
 
+  const isFinishedSessionLocked = useCallback(() => {
+    return (
+      timerRef.current?.status === "finished" || pendingSummaryRef.current !== null
+    );
+  }, []);
+
   const handleAcceptSuggestion = useCallback(() => {
-    if (estimates.suggestedMinutes === null) return;
+    if (isFinishedSessionLocked() || estimates.suggestedMinutes === null) return;
 
     setDurationMinutes(estimates.suggestedMinutes);
-  }, [estimates.suggestedMinutes, setDurationMinutes]);
+  }, [estimates.suggestedMinutes, isFinishedSessionLocked, setDurationMinutes]);
 
   const handleDurationChange = useCallback(
     (minutes: number) => {
+      if (isFinishedSessionLocked()) return;
+
       setDurationMinutes(minutes);
     },
-    [setDurationMinutes],
+    [isFinishedSessionLocked, setDurationMinutes],
   );
 
   const handleModeChange = useCallback(
     (mode: FocusMode) => {
+      if (isFinishedSessionLocked()) return;
+
       setMode(mode);
     },
-    [setMode],
+    [isFinishedSessionLocked, setMode],
   );
 
   const handleBookChange = useCallback(
     (bookId: string | null) => {
+      if (isFinishedSessionLocked()) return;
+
       const book = books.find((item) => item.id === bookId) ?? null;
 
       setSelectedBookId(bookId);
@@ -390,7 +402,7 @@ export function useFocusScreen(): FocusScreenViewModel {
       setTargetPage(null);
       setPageRangeError(null);
     },
-    [books],
+    [books, isFinishedSessionLocked],
   );
 
   const handleToggleMute = useCallback(() => {
@@ -404,13 +416,17 @@ export function useFocusScreen(): FocusScreenViewModel {
   }, [muted, setSoundMuted, unlockSound]);
 
   const handleStart = useCallback(() => {
+    if (isFinishedSessionLocked()) return;
+
     unlockSound();
     startTimer();
-  }, [unlockSound, startTimer]);
+  }, [isFinishedSessionLocked, unlockSound, startTimer]);
 
   const handleReset = useCallback(() => {
+    if (isFinishedSessionLocked()) return;
+
     resetTimer();
-  }, [resetTimer]);
+  }, [isFinishedSessionLocked, resetTimer]);
 
   const clearSessionState = useCallback(() => {
     discardActive();
