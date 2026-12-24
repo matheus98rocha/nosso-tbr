@@ -327,4 +327,83 @@ describe("useUnreadReviewsNotice", () => {
     });
     expect(markReviewFeedSeen).toHaveBeenCalledWith(firstPage[0]);
   });
+
+  it("esconde o aviso ao sair da conta e não consulta de novo", async () => {
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    const queryClient = createQueryClient();
+    const { result } = renderNotice(queryClient);
+
+    await waitFor(() => {
+      expect(result.current.hasUnread).toBe(true);
+    });
+
+    act(() => {
+      useUserStore.setState({ user: null });
+    });
+
+    expect(result.current.hasUnread).toBe(false);
+    expect(listUnreadReviewCursors).toHaveBeenCalledTimes(1);
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+  });
+
+  it("não marca o feed como lido enquanto a consulta ainda carrega", async () => {
+    let resolveUnread: (value: typeof newer[]) => void = () => undefined;
+    listUnreadReviewCursors.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUnread = resolve;
+        }),
+    );
+    const queryClient = createQueryClient();
+
+    renderNotice(queryClient, {
+      markSeen: true,
+      loadedReviewIds: [newer.id],
+    });
+
+    expect(markReviewFeedSeen).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveUnread([newer]);
+    });
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("não dispara outra marcação enquanto a anterior ainda está em andamento", async () => {
+    listUnreadReviewCursors.mockResolvedValue([newer]);
+    let resolveMark: () => void = () => undefined;
+    markReviewFeedSeen.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveMark = resolve;
+        }),
+    );
+    const queryClient = createQueryClient();
+
+    const { rerender } = renderHook(
+      ({ loadedReviewIds }: { loadedReviewIds: string[] }) =>
+        useUnreadReviewsNotice({ markSeen: true, loadedReviewIds }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        ),
+        initialProps: { loadedReviewIds: [newer.id] },
+      },
+    );
+
+    await waitFor(() => {
+      expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+    });
+
+    rerender({ loadedReviewIds: [newer.id, "review-extra"] });
+
+    expect(markReviewFeedSeen).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveMark();
+    });
+  });
 });

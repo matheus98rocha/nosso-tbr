@@ -108,6 +108,32 @@ describe("review feed reads migration contract", () => {
       "REVOKE ALL ON FUNCTION public.seed_user_review_feed_read() FROM PUBLIC",
     );
   });
+
+  it("lê não lidas só de book_reviews, sem abrir escrita nem execução anônima", async () => {
+    const initialSql = await readFile(initialMigrationPath, "utf8");
+    const cursorSql = await readFile(cursorMigrationPath, "utf8");
+    const pagesSql = await readFile(pagesMigrationPath, "utf8");
+    const unread = functionSql(pagesSql, "get_unread_review_cursors");
+    const mark = functionSql(cursorSql, "mark_review_feed_seen");
+
+    expect(unread).toContain("FROM public.book_reviews AS r");
+    expect(unread).not.toContain("SECURITY DEFINER");
+    expect(mark).toContain("FROM public.book_reviews AS r");
+    expect(initialSql).toContain(
+      "REVOKE ALL ON FUNCTION public.has_unread_reviews() FROM PUBLIC",
+    );
+    expect(initialSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.has_unread_reviews() TO authenticated",
+    );
+    expect(cursorSql).toContain(
+      "GRANT EXECUTE ON FUNCTION public.mark_review_feed_seen(timestamptz, uuid) TO authenticated",
+    );
+    expect(initialSql).not.toContain(
+      "GRANT DELETE ON public.user_review_feed_reads",
+    );
+    expect(initialSql).toContain("FOR UPDATE");
+    expect(initialSql).toContain("USING (user_id = auth.uid())");
+  });
 });
 
 function functionSql(sql: string, name: string) {

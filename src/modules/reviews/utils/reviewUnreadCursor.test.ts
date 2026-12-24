@@ -32,7 +32,11 @@ describe("reviewUnreadCursor", () => {
   it("só considera a novidade lida quando todos os ids já apareceram no feed", () => {
     expect(haveLoadedAllUnreadReviews([newer, older], ["b"])).toBe(false);
     expect(haveLoadedAllUnreadReviews([newer, older], ["a", "b"])).toBe(true);
+    expect(haveLoadedAllUnreadReviews([newer, older], ["a", "b", "extra"])).toBe(
+      true,
+    );
     expect(haveLoadedAllUnreadReviews([], [])).toBe(true);
+    expect(haveLoadedAllUnreadReviews([newer], [])).toBe(false);
   });
 
   it("devolve a resenha mais recente da lista", () => {
