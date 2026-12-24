@@ -125,6 +125,29 @@ describe("/api/authors/[id]", () => {
       expect(update).toHaveBeenCalledWith({ name: "Novo" });
     });
 
+    it("preserva acentos ao remover espaços nas pontas", async () => {
+      const eq = vi.fn().mockResolvedValue({ error: null });
+      const update = vi.fn(() => ({ eq }));
+      const client: Client = {
+        auth: authLogged("u1"),
+        from: vi.fn((table: string) => {
+          if (table === "users") return usersTier("admin");
+          if (table === "authors") return { update };
+          throw new Error(`unexpected ${table}`);
+        }),
+      };
+      const route = await loadRoute(client);
+      const res = await route.PATCH(
+        new Request("http://localhost", {
+          method: "PATCH",
+          body: JSON.stringify({ name: "  José Saramago  " }),
+        }),
+        { params: Promise.resolve({ id: "auth-1" }) },
+      );
+      expect(res.status).toBe(200);
+      expect(update).toHaveBeenCalledWith({ name: "José Saramago" });
+    });
+
     it("retorna 400 quando o nome só tem espaços", async () => {
       const client: Client = {
         auth: authLogged("u1"),

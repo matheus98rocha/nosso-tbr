@@ -153,6 +153,38 @@ describe("AuthorsService.getAuthors", () => {
     });
   });
 
+  it("ordena authors_with_counts por total_books antes de paginar", async () => {
+    const { query, steps } = createAuthorQuery({
+      data: [
+        {
+          id: "3",
+          name: "Clarice",
+          created_at: "2021-01-01",
+          total_books: 8,
+        },
+      ],
+      error: null,
+      count: 12,
+    });
+    from.mockReturnValue(query);
+
+    await new AuthorsService().getAuthors({
+      withCountBooks: true,
+      page: 1,
+      pageSize: 10,
+      sortBy: "totalBooks",
+      sortAscending: false,
+    });
+
+    expect(from).toHaveBeenCalledWith("authors_with_counts");
+    expect(steps).toEqual([
+      "select:*:exact",
+      "order:total_books:false",
+      "order:id:true",
+      "range:10:19",
+    ]);
+  });
+
   it("não pede total_books na tabela authors e ignora busca em branco", async () => {
     const { query, steps } = createAuthorQuery({
       data: null,
