@@ -70,7 +70,8 @@ export default function FocusTimer({
 }: FocusTimerProps) {
   const statusView = STATUS_VIEW[status];
   const isRunning = status === "running";
-  const controlsDisabled = isRunning || status === "finished";
+  const isFinished = status === "finished";
+  const controlsDisabled = isRunning || isFinished;
 
   const handlePrimaryAction = () => {
     if (isRunning) {
@@ -85,7 +86,11 @@ export default function FocusTimer({
     <Card className="gap-0 overflow-hidden">
       <CardContent className="px-5 py-8 sm:px-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <FocusModeToggle mode={mode} disabled={isRunning} onChange={onModeChange} />
+          <FocusModeToggle
+            mode={mode}
+            disabled={controlsDisabled}
+            onChange={onModeChange}
+          />
           <FocusSoundToggle muted={muted} onToggle={onToggleMute} />
         </div>
 
@@ -93,7 +98,7 @@ export default function FocusTimer({
           <FocusBookPicker
             books={books}
             selectedBookId={book?.id ?? null}
-            disabled={isRunning}
+            disabled={controlsDisabled}
             isLoading={booksLoading}
             isError={booksError}
             onSelect={onBookChange}
@@ -171,6 +176,7 @@ export default function FocusTimer({
             type="button"
             size="lg"
             className="flex-1"
+            disabled={isFinished}
             onClick={handlePrimaryAction}
           >
             {isRunning ? <Pause aria-hidden /> : <Play aria-hidden />}
@@ -193,7 +199,7 @@ export default function FocusTimer({
             size="lg"
             variant="outline"
             className="flex-1"
-            disabled={status === "idle"}
+            disabled={status === "idle" || isFinished}
             onClick={onReset}
           >
             <RotateCcw aria-hidden />

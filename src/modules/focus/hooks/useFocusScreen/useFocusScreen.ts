@@ -12,7 +12,10 @@ import {
 import type { FocusActiveSession, FocusMode } from "../../types/focus.types";
 import type { FocusScreenViewModel } from "../../types/focus.components.types";
 import { computeFocusPageRange, normalizeFocusBookPage } from "../../utils/focusPageRange";
-import { estimateFocusPages } from "../../utils/focusEstimates";
+import {
+  estimateFocusPages,
+  focusSummaryDurationSeconds,
+} from "../../utils/focusEstimates";
 import { normalizeFocusPages } from "../../utils/normalizeFocusPages";
 import { useFocusBooks } from "../useFocusBooks";
 import { useFocusEstimates } from "../useFocusEstimates";
@@ -54,6 +57,7 @@ export function useFocusScreen(): FocusScreenViewModel {
 
   const { books, isLoading: booksLoading, isError: booksError } = useFocusBooks(
     pages,
+    selectedBookId,
   );
 
   const selectedBook = useMemo(
@@ -84,14 +88,18 @@ export function useFocusScreen(): FocusScreenViewModel {
   const handleTimerFinish = useCallback(() => {
     playSound();
     const current = timerRef.current;
+    const completedSeconds =
+      current?.mode === "stopwatch"
+        ? (current.elapsedSeconds ?? current.accumulatedSeconds)
+        : (current?.durationSeconds ?? FOCUS_MIN_VALID_SESSION_SECONDS);
+
     pendingSummaryRef.current = {
       mode: current?.mode ?? "timer",
       status: "finished",
       startedAt: current?.startedAt ?? null,
       endsAt: current?.endsAt ?? null,
-      accumulatedSeconds: current?.accumulatedSeconds ?? 0,
-      durationSeconds:
-        current?.durationSeconds ?? FOCUS_MIN_VALID_SESSION_SECONDS,
+      accumulatedSeconds: completedSeconds,
+      durationSeconds: completedSeconds,
       selectedBookId,
       goalPages,
       targetPage,
@@ -169,21 +177,21 @@ export function useFocusScreen(): FocusScreenViewModel {
     if (!pending || booksLoading) return;
 
     const book = books.find((item) => item.id === pending.selectedBookId) ?? null;
+    const durationSeconds = focusSummaryDurationSeconds(pending);
+
+    if (pending.selectedBookId && !book && booksError) return;
 
     openSummary({
       startedAt: pending.startedAt ?? pending.updatedAt,
       finishedAt: pending.updatedAt,
-      durationSeconds: Math.max(1, Math.round(pending.durationSeconds)),
+      durationSeconds,
       mode: pending.mode,
       book,
       goalPages: pending.goalPages,
-      estimatedPages: estimateFocusPages(
-        pending.durationSeconds / 60,
-        estimates.speed,
-      ),
+      estimatedPages: estimateFocusPages(durationSeconds / 60, estimates.speed),
     });
     pendingSummaryRef.current = null;
-  }, [books, booksLoading, estimates.speed, openSummary, timer.status]);
+  }, [books, booksError, booksLoading, estimates.speed, openSummary, timer.status]);
 
   useEffect(() => {
     if (!userId || !isReady || hydratedUserIdRef.current !== userId) return;
@@ -357,28 +365,40 @@ export function useFocusScreen(): FocusScreenViewModel {
     [commitPageRange, currentPageInput],
   );
 
+  const isFinishedSessionLocked = useCallback(() => {
+    return (
+      timerRef.current?.status === "finished" || pendingSummaryRef.current !== null
+    );
+  }, []);
+
   const handleAcceptSuggestion = useCallback(() => {
-    if (estimates.suggestedMinutes === null) return;
+    if (isFinishedSessionLocked() || estimates.suggestedMinutes === null) return;
 
     setDurationMinutes(estimates.suggestedMinutes);
-  }, [estimates.suggestedMinutes, setDurationMinutes]);
+  }, [estimates.suggestedMinutes, isFinishedSessionLocked, setDurationMinutes]);
 
   const handleDurationChange = useCallback(
     (minutes: number) => {
+      if (isFinishedSessionLocked()) return;
+
       setDurationMinutes(minutes);
     },
-    [setDurationMinutes],
+    [isFinishedSessionLocked, setDurationMinutes],
   );
 
   const handleModeChange = useCallback(
     (mode: FocusMode) => {
+      if (isFinishedSessionLocked()) return;
+
       setMode(mode);
     },
-    [setMode],
+    [isFinishedSessionLocked, setMode],
   );
 
   const handleBookChange = useCallback(
     (bookId: string | null) => {
+      if (isFinishedSessionLocked()) return;
+
       const book = books.find((item) => item.id === bookId) ?? null;
 
       setSelectedBookId(bookId);
@@ -390,7 +410,7 @@ export function useFocusScreen(): FocusScreenViewModel {
       setTargetPage(null);
       setPageRangeError(null);
     },
-    [books],
+    [books, isFinishedSessionLocked],
   );
 
   const handleToggleMute = useCallback(() => {
@@ -404,13 +424,17 @@ export function useFocusScreen(): FocusScreenViewModel {
   }, [muted, setSoundMuted, unlockSound]);
 
   const handleStart = useCallback(() => {
+    if (isFinishedSessionLocked()) return;
+
     unlockSound();
     startTimer();
-  }, [unlockSound, startTimer]);
+  }, [isFinishedSessionLocked, unlockSound, startTimer]);
 
   const handleReset = useCallback(() => {
+    if (isFinishedSessionLocked()) return;
+
     resetTimer();
-  }, [resetTimer]);
+  }, [isFinishedSessionLocked, resetTimer]);
 
   const clearSessionState = useCallback(() => {
     discardActive();

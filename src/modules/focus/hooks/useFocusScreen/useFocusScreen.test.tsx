@@ -297,6 +297,143 @@ describe("useFocusScreen", () => {
     expect(result.current.summary?.goalPages).toBe(10);
   });
 
+  it("não abre o resumo sem o livro quando a lista de leitura falha", async () => {
+    mockGetAll.mockRejectedValue(new Error("books failed"));
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("finished"));
+    await waitFor(() => expect(result.current.booksError).toBe(true));
+
+    expect(result.current.summary).toBeNull();
+  });
+
+  it("recupera o livro da sessão quando a lista de leitura falha", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string; filters?: { status?: string[] } }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [book], total: 1 };
+        }
+
+        throw new Error("books failed");
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.summary?.book?.id).toBe("book-1"));
+    expect(result.current.summary?.goalPages).toBe(10);
+  });
+
+  it("busca o livro da sessão quando ele não vem na primeira página", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [book], total: 1 };
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.summary?.book?.id).toBe("book-1"));
+    expect(result.current.book?.id).toBe("book-1");
+  });
+
+  it("não registra modo livre ao encerrar se o livro da sessão ainda não resolveu", async () => {
+    mockGetAll.mockRejectedValue(new Error("books failed"));
+
+    const startedAt = new Date(Date.now() - 90_000).toISOString();
+    const endsAt = new Date(Date.now() + 1_410_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 1500,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.canFinish).toBe(true));
+    await waitFor(() => expect(result.current.booksError).toBe(true));
+
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.summary).toBeNull();
+    expect(result.current.status).toBe("finished");
+  });
+
   it("abre o resumo com o livro da sessão ao encerrar depois dos livros carregarem", async () => {
     const startedAt = new Date(Date.now() - 90_000).toISOString();
     const endsAt = new Date(Date.now() + 1_410_000).toISOString();
@@ -428,5 +565,145 @@ describe("useFocusScreen", () => {
     expect(result.current.summary).toBeNull();
     expect(result.current.status).toBe("idle");
     expect(result.current.canFinish).toBe(false);
+  });
+
+  it("reabre o resumo com a duração efetiva da sessão finalizada", async () => {
+    window.localStorage.setItem(
+      "nosso-tbr:focus:pages:user-1",
+      JSON.stringify({ "book-1": 30 }),
+    );
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "stopwatch",
+        status: "finished",
+        startedAt: null,
+        endsAt: null,
+        accumulatedSeconds: 180,
+        durationSeconds: 1500,
+        selectedBookId: "book-1",
+        goalPages: null,
+        targetPage: null,
+        muted: false,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.summary).not.toBeNull());
+    expect(result.current.summary?.durationSeconds).toBe(180);
+    expect(result.current.suggestedPage).toBe(33);
+  });
+
+  it("mantém a duração efetiva do cronômetro depois de encerrar e recarregar", async () => {
+    const { result, unmount } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksLoading).toBe(false));
+
+    act(() => {
+      result.current.onModeChange("stopwatch");
+    });
+    act(() => {
+      result.current.onBookChange("book-1");
+    });
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      vi.advanceTimersByTime(180_000);
+    });
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.summary?.durationSeconds).toBe(180);
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("nosso-tbr:focus:active:user-1") ?? "null",
+    ) as { accumulatedSeconds: number; durationSeconds: number; status: string };
+
+    expect(stored).toMatchObject({
+      status: "finished",
+      accumulatedSeconds: 180,
+      durationSeconds: 1500,
+    });
+
+    unmount();
+    vi.useRealTimers();
+
+    const remounted = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() =>
+      expect(remounted.result.current.summary?.durationSeconds).toBe(180),
+    );
+    expect(remounted.result.current.suggestedPage).toBe(4);
+  });
+
+  it("não deixa reinício, modo ou livro apagarem a sessão finalizada antes do resumo", async () => {
+    const otherBook = { ...book, id: "book-2", title: "Duna" };
+    mockGetAll.mockResolvedValue({ data: [book, otherBook], total: 2 });
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.books).toHaveLength(2));
+
+    act(() => {
+      result.current.onBookChange("book-1");
+    });
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.status).toBe("finished");
+    expect(result.current.summary?.book?.id).toBe("book-1");
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      result.current.onReset();
+    });
+    act(() => {
+      result.current.onModeChange("stopwatch");
+    });
+    act(() => {
+      result.current.onBookChange("book-2");
+    });
+
+    expect(result.current.status).toBe("finished");
+    expect(result.current.mode).toBe("timer");
+    expect(result.current.book?.id).toBe("book-1");
+    expect(result.current.summary?.book?.id).toBe("book-1");
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("nosso-tbr:focus:active:user-1") ?? "null",
+    ) as {
+      status: string;
+      mode: string;
+      selectedBookId: string | null;
+      accumulatedSeconds: number;
+    } | null;
+
+    expect(stored).toMatchObject({
+      status: "finished",
+      mode: "timer",
+      selectedBookId: "book-1",
+      accumulatedSeconds: 90,
+    });
   });
 });
