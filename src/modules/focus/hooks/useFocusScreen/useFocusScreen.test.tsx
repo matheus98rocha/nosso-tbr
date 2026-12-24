@@ -203,6 +203,48 @@ describe("useFocusScreen", () => {
     expect(result.current.muted).toBe(true);
   });
 
+  it("espera os livros antes de abrir o resumo de um timer vencido", async () => {
+    let resolveBooks: (value: { data: typeof book[]; total: number }) => void =
+      () => undefined;
+    mockGetAll.mockImplementation(
+      () =>
+        new Promise<{ data: typeof book[]; total: number }>((resolve) => {
+          resolveBooks = resolve;
+        }),
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("finished"));
+    expect(result.current.summary).toBeNull();
+
+    await act(async () => {
+      resolveBooks({ data: [book], total: 1 });
+    });
+
+    await waitFor(() => expect(result.current.summary?.book?.id).toBe("book-1"));
+    expect(result.current.summary?.goalPages).toBe(10);
+  });
+
   it("aceita preenchimento rápido de páginas dentro do limite do livro", async () => {
     const { result } = renderHook(() => useFocusScreen(), { wrapper });
 
