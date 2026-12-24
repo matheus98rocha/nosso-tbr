@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AuthorDomain } from "./types";
-import { AuthorsService } from "./services/authors.service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AuthorUpsert, createColumns, DataTable } from "./components";
-import { ConfirmDialog, DefaultPagination } from "@/components";
-import { toast } from "sonner";
+import { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
+import { ConfirmDialog, DefaultPagination } from "@/components";
 import { QUERY_KEYS } from "@/constants/keys";
+
+import { AuthorUpsert, createColumns, DataTable } from "./components";
+import {
+  AuthorListSort,
+  AuthorsService,
+} from "./services/authors.service";
+import { AuthorDomain } from "./types";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +30,18 @@ export default function AuthorsScreen() {
 
   const [searchName, setSearchName] = useState("");
   const [filterName, setFilterName] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: "createdAt", desc: false },
+  ]);
+
+  const activeSort = sorting[0];
+  const sortBy: AuthorListSort =
+    activeSort?.id === "name" ||
+    activeSort?.id === "totalBooks" ||
+    activeSort?.id === "createdAt"
+      ? activeSort.id
+      : "createdAt";
+  const sortAscending = activeSort ? !activeSort.desc : true;
 
   const authorsService = useMemo(() => new AuthorsService(), []);
 
@@ -38,13 +55,20 @@ export default function AuthorsScreen() {
   }, [searchName]);
 
   const { data, isLoading: isLoadingAuthors } = useQuery({
-    queryKey: QUERY_KEYS.authors.list(currentPage, filterName),
+    queryKey: QUERY_KEYS.authors.list(
+      currentPage,
+      filterName,
+      sortBy,
+      sortAscending,
+    ),
     queryFn: () =>
       authorsService.getAuthors({
         withCountBooks: true,
         page: currentPage,
         pageSize: PAGE_SIZE,
         searchName: filterName,
+        sortBy,
+        sortAscending,
       }),
   });
 
@@ -104,6 +128,25 @@ export default function AuthorsScreen() {
     [],
   );
 
+  const handleSortingChange = useCallback<OnChangeFn<SortingState>>(
+    (updater) => {
+      setSorting((current) => {
+        const next = typeof updater === "function" ? updater(current) : updater;
+        const first = next[0];
+        if (
+          first?.id === "name" ||
+          first?.id === "totalBooks" ||
+          first?.id === "createdAt"
+        ) {
+          return [{ id: first.id, desc: first.desc }];
+        }
+        return current;
+      });
+      setCurrentPage(0);
+    },
+    [],
+  );
+
   const handleClearSearch = useCallback(() => {
     setSearchName("");
     setFilterName("");
@@ -150,6 +193,8 @@ export default function AuthorsScreen() {
         onClearSearch={handleClearSearch}
         searchValue={searchName}
         isLoading={isLoadingAuthors}
+        sorting={sorting}
+        onSortingChange={handleSortingChange}
       />
 
       <DefaultPagination
