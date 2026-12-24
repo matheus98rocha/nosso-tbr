@@ -152,6 +152,7 @@ describe("useHome session hydration", () => {
         pageSize: 8,
       }),
     );
+    expect(nextNavigationTestState.router.refresh).not.toHaveBeenCalled();
   });
 
   it("busca a lista pública uma vez quando não há sessão", async () => {
@@ -228,9 +229,32 @@ describe("useHome session hydration", () => {
           ),
         ),
       ).toBe(false);
+      expect(nextNavigationTestState.router.refresh).not.toHaveBeenCalled();
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it("não pede refresh da sessão quando o provider troca o leitor logado", async () => {
+    const queryClient = createQueryClient();
+    const view = render(homeTree(queryClient, buildSessionUser("reader-1")));
+
+    await waitFor(() => {
+      expect(getAll).toHaveBeenCalledTimes(1);
+    });
+
+    getAll.mockClear();
+    view.rerender(homeTree(queryClient, buildSessionUser("reader-2")));
+
+    await waitFor(() => {
+      expect(
+        getAll.mock.calls.some(
+          ([payload]) => payload?.relationshipUserValues?.[0] === "reader-2",
+        ),
+      ).toBe(true);
+    });
+
+    expect(nextNavigationTestState.router.refresh).not.toHaveBeenCalled();
   });
 
   it("depois do logout pede a sessão do servidor e então busca a lista pública", async () => {
@@ -260,6 +284,7 @@ describe("useHome session hydration", () => {
       page: 0,
       pageSize: 8,
     });
+    expect(nextNavigationTestState.router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("não pede refresh da sessão na hidratação inicial de visitante", async () => {
