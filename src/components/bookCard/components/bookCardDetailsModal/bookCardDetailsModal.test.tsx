@@ -181,6 +181,61 @@ describe("BookCardDetailsModal", () => {
     expect(onAbandonReading).toHaveBeenCalledTimes(1);
   });
 
+  it("oferece escrever ou editar a resenha de um livro que ainda está em leitura", async () => {
+    const user = userEvent.setup();
+    const onWriteReview = vi.fn();
+    renderModal({
+      book: { ...book, status: "reading", start_date: "2026-10-01" },
+      statusDisplay: {
+        label: "Lendo agora",
+        colorClass: "bg-amber-100 text-amber-700",
+        dotClass: "bg-amber-500",
+      },
+      onWriteReview,
+    });
+
+    expect(screen.queryByText("Avaliar leitura")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Escrever resenha/ }));
+    expect(onWriteReview).toHaveBeenCalledTimes(1);
+  });
+
+  it("troca a ação da ficha para editar quando a resenha já existe", async () => {
+    const user = userEvent.setup();
+    const onWriteReview = vi.fn();
+    renderModal({
+      book: { ...book, status: "reading", start_date: "2026-10-01" },
+      statusDisplay: {
+        label: "Lendo agora",
+        colorClass: "bg-amber-100 text-amber-700",
+        dotClass: "bg-amber-500",
+      },
+      onWriteReview,
+      hasReview: true,
+    });
+
+    expect(screen.queryByRole("button", { name: /Escrever resenha/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Editar resenha/ }));
+    expect(onWriteReview).toHaveBeenCalledTimes(1);
+  });
+
+  it("esconde a resenha da ficha quando a ação não é passada", () => {
+    renderModal({
+      book: { ...book, status: "reading", start_date: "2026-10-01" },
+      statusDisplay: {
+        label: "Lendo agora",
+        colorClass: "bg-amber-100 text-amber-700",
+        dotClass: "bg-amber-500",
+      },
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /Escrever resenha/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Editar resenha/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("bloqueia o cronograma de um livro finalizado e oferece a avaliação", () => {
     renderModal({
       book: {
