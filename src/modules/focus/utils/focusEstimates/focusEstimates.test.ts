@@ -5,6 +5,7 @@ import {
   computeFocusSpeed,
   estimateBookRemainingMinutes,
   estimateFocusPages,
+  focusSummaryDurationSeconds,
   suggestFinishPage,
   suggestFocusMinutes,
 } from "./focusEstimates";
@@ -69,5 +70,32 @@ describe("focusEstimates", () => {
     expect(suggestFinishPage(10, 20, 15, 100)).toBe(30);
     expect(suggestFinishPage(10, null, 15, 100)).toBe(25);
     expect(suggestFinishPage(95, 20, 15, 100)).toBe(100);
+  });
+
+  it("usa o tempo decorrido ao reabrir o resumo de uma sessão finalizada", () => {
+    expect(
+      focusSummaryDurationSeconds({
+        mode: "stopwatch",
+        status: "finished",
+        accumulatedSeconds: 180,
+        durationSeconds: 1500,
+      }),
+    ).toBe(180);
+    expect(
+      focusSummaryDurationSeconds({
+        mode: "timer",
+        status: "finished",
+        accumulatedSeconds: 600,
+        durationSeconds: 1500,
+      }),
+    ).toBe(600);
+    expect(
+      focusSummaryDurationSeconds({
+        mode: "timer",
+        status: "running",
+        accumulatedSeconds: 0,
+        durationSeconds: 1500,
+      }),
+    ).toBe(1500);
   });
 });
