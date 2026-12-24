@@ -31,12 +31,15 @@ const EMPTY_SNAPSHOT: FocusSnapshot = {
 
 export function useFocusStorage(userId: string | undefined) {
   const [snapshot, setSnapshot] = useState<FocusSnapshot>(EMPTY_SNAPSHOT);
-  const [isReady, setIsReady] = useState(false);
+  const [readyUserId, setReadyUserId] = useState<string | null | undefined>(
+    undefined,
+  );
+  const isReady = userId ? readyUserId === userId : readyUserId === null;
 
   useEffect(() => {
     if (!userId) {
       setSnapshot(EMPTY_SNAPSHOT);
-      setIsReady(true);
+      setReadyUserId(null);
       return;
     }
 
@@ -45,7 +48,7 @@ export function useFocusStorage(userId: string | undefined) {
       sessions: loadFocusSessions(userId),
       pages: loadFocusPages(userId),
     });
-    setIsReady(true);
+    setReadyUserId(userId);
   }, [userId]);
 
   const persistActive = useCallback(
