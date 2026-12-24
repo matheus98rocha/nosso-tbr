@@ -51,7 +51,6 @@ export function useFocusScreen(): FocusScreenViewModel {
   const skipPersistRef = useRef(true);
   const pendingSummaryRef = useRef<FocusActiveSession | null>(null);
   const timerRef = useRef<ReturnType<typeof useFocusTimer> | null>(null);
-  const buildSummaryRef = useRef<(seconds?: number) => void>(() => undefined);
 
   const { books, isLoading: booksLoading, isError: booksError } = useFocusBooks(
     pages,
@@ -81,25 +80,6 @@ export function useFocusScreen(): FocusScreenViewModel {
     targetPage,
     durationMinutes,
   });
-
-  buildSummaryRef.current = (secondsOverride) => {
-    const elapsedSeconds =
-      secondsOverride ??
-      timerRef.current?.elapsedSeconds ??
-      FOCUS_MIN_VALID_SESSION_SECONDS;
-    const durationSeconds = Math.max(1, Math.round(elapsedSeconds));
-    const now = new Date().toISOString();
-
-    openSummary({
-      startedAt: timerRef.current?.startedAt ?? now,
-      finishedAt: now,
-      durationSeconds,
-      mode: timerRef.current?.mode ?? "timer",
-      book: selectedBook,
-      goalPages,
-      estimatedPages: estimateFocusPages(durationSeconds / 60, estimates.speed),
-    });
-  };
 
   const handleTimerFinish = useCallback(() => {
     playSound();
@@ -451,6 +431,10 @@ export function useFocusScreen(): FocusScreenViewModel {
   }, [closeSummary, clearSessionState]);
 
   const handleFinishSession = useCallback(() => {
+    const current = timerRef.current;
+    const startedAt = current?.startedAt ?? null;
+    const endsAt = current?.endsAt ?? null;
+    const mode = current?.mode ?? "timer";
     const seconds = finishTimer();
 
     if (seconds < FOCUS_MIN_VALID_SESSION_SECONDS) {
@@ -458,8 +442,27 @@ export function useFocusScreen(): FocusScreenViewModel {
       return;
     }
 
-    buildSummaryRef.current(seconds);
-  }, [finishTimer, resetTimer]);
+    pendingSummaryRef.current = {
+      mode,
+      status: "finished",
+      startedAt,
+      endsAt,
+      accumulatedSeconds: seconds,
+      durationSeconds: Math.max(1, Math.round(seconds)),
+      selectedBookId,
+      goalPages,
+      targetPage,
+      muted,
+      updatedAt: new Date().toISOString(),
+    };
+  }, [
+    finishTimer,
+    goalPages,
+    muted,
+    resetTimer,
+    selectedBookId,
+    targetPage,
+  ]);
 
   const canFinish =
     (timer.status === "running" || timer.status === "paused") &&
