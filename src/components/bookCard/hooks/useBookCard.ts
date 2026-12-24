@@ -392,10 +392,14 @@ export function useBookCard({
     showResumeReadingAction ||
     showAddToLibrary;
 
-  const showReviewAction =
-    isLogged && isBookParticipant && !isShelf && Boolean(book.id);
-
   const hasReview = Boolean(book.id && reviewedBooks.ids.has(book.id));
+
+  const showReviewAction =
+    isLogged &&
+    isBookParticipant &&
+    !isShelf &&
+    Boolean(book.id) &&
+    (book.status === "finished" || book.status === "abandoned" || hasReview);
 
   const openReview = useCallback(() => {
     if (!book.id) return;

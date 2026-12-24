@@ -77,15 +77,18 @@ export default function ReviewComposerDialog() {
                 {REVIEWS_COPY.privateBook}
               </p>
             ) : null}
-            <div className="space-y-2">
-              <p className="text-sm font-medium">{REVIEWS_COPY.starsLabel}</p>
-              <ReadingRatingStarsRow
-                displayValue={form.stars}
-                disabled={!form.starsAvailable || form.isSaving || form.isLoadingExisting}
-                ariaOwnsSuffix={form.book.id}
-                onPick={form.setStars}
-              />
-            </div>
+            {form.starsAvailable ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{REVIEWS_COPY.starsLabel}</p>
+                <ReadingRatingStarsRow
+                  displayValue={form.stars}
+                  disabled={form.isSaving || form.isLoadingExisting}
+                  ariaOwnsSuffix={form.book.id}
+                  onPick={form.setStars}
+                  onClear={form.clearStars}
+                />
+              </div>
+            ) : null}
             <div className="space-y-2">
               <label htmlFor="review-content" className="text-sm font-medium">
                 {REVIEWS_COPY.textLabel}

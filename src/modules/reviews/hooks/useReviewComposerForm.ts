@@ -84,7 +84,9 @@ export function useReviewComposerForm() {
       return;
     }
     shownReviewId.current = existing.data.review?.id ?? null;
-    const nextStars = existing.data.review?.stars ?? existing.data.ratingStars;
+    const nextStars = existing.data.review
+      ? existing.data.review.stars
+      : existing.data.ratingStars;
     const nextContent = existing.data.review?.content ?? "";
     setStars(nextStars);
     setContent(nextContent);
@@ -137,7 +139,7 @@ export function useReviewComposerForm() {
       }
       return service.upsert({
         bookId: book.id,
-        stars: stars ?? 0,
+        stars,
         content: trimmed,
       });
     },
@@ -187,6 +189,12 @@ export function useReviewComposerForm() {
     [currentStatus],
   );
 
+  const clearStars = useCallback(() => {
+    if (!reviewStarsAvailable(currentStatus)) return;
+    touched.current = true;
+    setStars(null);
+  }, [currentStatus]);
+
   const updateContent = useCallback((next: string) => {
     touched.current = true;
     setContent(next);
@@ -200,6 +208,7 @@ export function useReviewComposerForm() {
     stars,
     starsAvailable,
     setStars: pickStars,
+    clearStars,
     content,
     setContent: updateContent,
     contentState,

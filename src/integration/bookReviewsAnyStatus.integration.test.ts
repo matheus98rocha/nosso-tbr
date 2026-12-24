@@ -3,15 +3,15 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const migrationsDir = resolve(process.cwd(), "supabase/migrations");
-const anyStatusMigrationPath = resolve(
+const finishedOrAbandonedMigrationPath = resolve(
   migrationsDir,
-  "20261224030000_book_reviews_any_status.sql",
+  "20261224030000_book_reviews_finished_or_abandoned.sql",
 );
 
-describe("book reviews any status migration contract", () => {
-  it("a definição vigente do trigger aceita resenha em qualquer status", async () => {
+describe("book reviews finished or abandoned migration contract", () => {
+  it("a definição vigente do trigger aceita resenha só em finalizado ou abandonado", async () => {
     const latest = await latestFunctionSql("book_reviews_before_write");
-    const migration = await readFile(anyStatusMigrationPath, "utf8");
+    const migration = await readFile(finishedOrAbandonedMigrationPath, "utf8");
 
     expect(migration).toContain(
       "CREATE OR REPLACE FUNCTION public.book_reviews_before_write()",
@@ -19,10 +19,12 @@ describe("book reviews any status migration contract", () => {
     expect(latest).toBe(functionSql(migration, "book_reviews_before_write"));
     expect(latest).toContain("SECURITY INVOKER");
     expect(latest).not.toContain("SECURITY DEFINER");
-    expect(latest).not.toContain("IS DISTINCT FROM 'finished'");
-    expect(latest).not.toContain(
-      "As estrelas ficam disponíveis quando a leitura está finalizada.",
+    expect(latest).toContain("IS DISTINCT FROM 'finished'");
+    expect(latest).toContain("IS DISTINCT FROM 'abandoned'");
+    expect(latest).toContain(
+      "A resenha fica disponível quando a leitura está finalizada ou abandonada.",
     );
+    expect(migration).toContain("ALTER COLUMN stars DROP NOT NULL");
   });
 
   it("a avaliação privada continua restrita à leitura finalizada", async () => {
@@ -57,19 +59,17 @@ describe("book reviews any status migration contract", () => {
   it("ainda recusa livro ausente, apara o texto e grava o status atual", async () => {
     const latest = await latestFunctionSql("book_reviews_before_write");
     const missingBook = latest.indexOf("IF v_status IS NULL THEN");
+    const statusGate = latest.indexOf("IS DISTINCT FROM 'abandoned'");
     const trim = latest.indexOf("NEW.content := btrim(NEW.content);");
-    const unchanged = latest.indexOf(
-      "IF TG_OP = 'UPDATE' AND NEW.content IS NOT DISTINCT FROM OLD.content THEN",
-    );
     const statusWrite = latest.indexOf("NEW.reading_status := v_status;");
 
     expect(latest).toContain("Livro não encontrado para a resenha.");
     expect(latest).toContain("USING ERRCODE = 'P0002'");
     expect(missingBook).toBeGreaterThan(-1);
-    expect(trim).toBeGreaterThan(missingBook);
-    expect(unchanged).toBeGreaterThan(trim);
-    expect(statusWrite).toBeGreaterThan(unchanged);
-    expect(latest).toContain("IF TG_OP = 'UPDATE' THEN");
+    expect(statusGate).toBeGreaterThan(missingBook);
+    expect(trim).toBeGreaterThan(statusGate);
+    expect(statusWrite).toBeGreaterThan(trim);
+    expect(latest).toContain("IF TG_OP = 'UPDATE' AND (");
     expect(latest).toContain("NEW.updated_at := now();");
   });
 });

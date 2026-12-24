@@ -28,7 +28,7 @@ export type ReviewFeedRow = {
   book_image_url: string | null;
   book_authors: string | null;
   book_is_solo?: boolean | null;
-  stars: number;
+  stars: number | null;
   content: string;
   reading_status: string;
   created_at: string;
@@ -70,7 +70,7 @@ export function mapReviewFeedRow(
     bookImageUrl: row.book_image_url,
     bookAuthors: row.book_authors?.trim() || "",
     bookIsSolo: row.book_is_solo === true,
-    stars: Number(row.stars),
+    stars: row.stars === null ? null : Number(row.stars),
     content: row.content,
     readingStatus: asStatus(row.reading_status),
     createdAt,
@@ -137,13 +137,13 @@ export function mapReviewComment(row: ReviewCommentRow): ReviewComment {
 
 export function mapReviewMine(row: {
   id: string;
-  stars: number;
+  stars: number | null;
   content: string;
   reading_status: string;
 }): ReviewMine {
   return {
     id: row.id,
-    stars: Number(row.stars),
+    stars: row.stars === null ? null : Number(row.stars),
     content: row.content,
     readingStatus: asStatus(row.reading_status),
   };

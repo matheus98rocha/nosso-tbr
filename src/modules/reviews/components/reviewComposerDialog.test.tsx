@@ -22,7 +22,7 @@ describe("ReviewComposerDialog", () => {
     resetReviewComposerStore();
   });
 
-  it("mostra o contador e publica quando há estrelas e texto", async () => {
+  it("mostra o contador e publica quando há texto, mesmo sem estrelas", async () => {
     useReviewComposerStore.setState({
       open: true,
       mode: "compose",
@@ -41,7 +41,6 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByText("Leitura finalizada")).toBeInTheDocument();
     expect(screen.getByText("0/500")).toBeInTheDocument();
     const field = screen.getByLabelText("O que você achou");
-    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
     await user.type(field, "Oi");
     expect(field).toHaveValue("Oi");
     expect(document.getElementById("review-content-count")).toHaveTextContent("2/500");
@@ -67,14 +66,60 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByText(/Livro privado/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "4 estrelas" }));
     expect(screen.getByRole("button", { name: "Salvar avaliação" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "4 estrelas" }));
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
   });
 
-  it("libera estrelas e publicação quando a leitura ainda está em andamento", async () => {
+  it("publica a resenha depois de tirar as estrelas", async () => {
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: "Tolkien",
+        imageUrl: null,
+        status: "finished",
+        isSolo: false,
+      },
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
+    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
+    await user.type(screen.getByLabelText("O que você achou"), "Sem nota");
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
+  });
+
+  it("libera publicação sem estrelas quando o livro foi abandonado", async () => {
     useReviewComposerStore.setState({
       open: true,
       mode: "compose",
       book: {
         id: "book-2",
+        title: "1984",
+        author: "George Orwell",
+        imageUrl: null,
+        status: "abandoned",
+        isSolo: false,
+      },
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    expect(screen.getByText("Livro abandonado")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "5 estrelas (ótima)" })).toBeEnabled();
+    await user.type(screen.getByLabelText("O que você achou"), "Parei no meio");
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
+  });
+
+  it("não mostra estrelas nem libera publicação quando a leitura ainda está em andamento", async () => {
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-3",
         title: "1984",
         author: "George Orwell",
         imageUrl: null,
@@ -86,11 +131,9 @@ describe("ReviewComposerDialog", () => {
     renderDialog();
 
     expect(screen.getByText("Lendo agora")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "5 estrelas (ótima)" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
-    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "5 estrelas (ótima)" })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText("O que você achou"), "Ainda lendo");
-    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
   });
 
   it("na finalização de livro pausado, estrelas sozinhas não salvam só a avaliação", async () => {
@@ -110,10 +153,10 @@ describe("ReviewComposerDialog", () => {
     renderDialog();
 
     expect(screen.getByText("Leitura pausada")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "4 estrelas" }));
+    expect(screen.queryByRole("button", { name: "4 estrelas" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salvar avaliação" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
     await user.type(screen.getByLabelText("O que você achou"), "Parei no meio");
-    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
   });
 });
