@@ -446,6 +446,43 @@ describe("useReviewComposerForm", () => {
     });
   });
 
+  it("não apaga a resenha ao limpar o texto se o livro não está finalizado", async () => {
+    getMineByBookId.mockResolvedValue({
+      review: aliceReview,
+      ratingStars: 5,
+      bookStatus: "reading",
+    });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: null,
+        imageUrl: null,
+        status: "reading",
+        isSolo: true,
+      },
+    });
+
+    const { result } = renderForm();
+
+    await waitFor(() => {
+      expect(result.current.content).toBe("Texto privado da Alice");
+    });
+
+    act(() => {
+      result.current.setContent("   ");
+    });
+    expect(result.current.submission.ok).toBe(false);
+
+    act(() => {
+      result.current.submit();
+    });
+    expect(deleteReview).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it("publica a resenha e não salva só a avaliação se o livro não está finalizado", async () => {
     getMineByBookId.mockResolvedValue({
       review: null,

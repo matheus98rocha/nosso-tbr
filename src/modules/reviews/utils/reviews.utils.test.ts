@@ -98,12 +98,37 @@ describe("resenhas", () => {
     ).toBe(false);
     expect(
       canSubmitReview({
+        mode: "compose",
+        stars: 4,
+        content: "   ",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      starsAvailable: true,
+      ok: false,
+    });
+    expect(
+      canSubmitReview({
         mode: "finish",
         stars: 5,
         content: "",
         bookStatus: "reading",
       }).ok,
     ).toBe(false);
+    expect(
+      canSubmitReview({
+        mode: "finish",
+        stars: 5,
+        content: "Ainda no meio",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: true,
+      savesRatingOnly: false,
+      ok: true,
+    });
   });
 
   it("libera estrelas em qualquer status e ignora autor vazio na busca", () => {

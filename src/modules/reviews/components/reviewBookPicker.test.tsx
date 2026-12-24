@@ -65,6 +65,22 @@ describe("ReviewBookPicker", () => {
     });
   });
 
+  it("escolhe um livro que ainda está em leitura", async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    render(<ReviewBookPicker onSelect={onSelect} />);
+
+    await user.click(screen.getByRole("button", { name: /1984/ }));
+    expect(onSelect).toHaveBeenCalledWith({
+      id: "reading-book",
+      title: "1984",
+      author: "George Orwell",
+      imageUrl: null,
+      status: "reading",
+      isSolo: false,
+    });
+  });
+
   it("ordena por padrão: finalizados, em andamento e depois os outros", () => {
     pickerState.books = [
       {

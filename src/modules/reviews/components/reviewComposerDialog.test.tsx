@@ -88,6 +88,7 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByText("Lendo agora")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "5 estrelas (ótima)" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "5 estrelas (ótima)" }));
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
     await user.type(screen.getByLabelText("O que você achou"), "Ainda lendo");
     expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
   });

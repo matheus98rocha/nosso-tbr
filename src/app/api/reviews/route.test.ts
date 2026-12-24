@@ -164,6 +164,25 @@ describe("PUT /api/reviews", () => {
     expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
   });
 
+  it("recusa a resenha sem texto quando o livro ainda está em leitura", async () => {
+    const client = clientFor({
+      book: {
+        status: "reading",
+        user_id: USER_ID,
+        chosen_by: USER_ID,
+        readers: [USER_ID],
+      },
+    });
+    const route = await loadRoute(client);
+    const response = await route.PUT(put({ bookId: BOOK_ID, stars: 4 }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "Escreva o texto para publicar a resenha.",
+    });
+    expect(client.from).not.toHaveBeenCalledWith("book_reviews");
+    expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
+  });
+
   it("publica a resenha e grava as estrelas quando o livro está finalizado", async () => {
     const client = clientFor({});
     const route = await loadRoute(client);

@@ -773,6 +773,52 @@ describe("useBookCard", () => {
         expect(result.current.bookDetailsModal.isOpen).toBe(false);
         expect(result.current.dialogDeleteModal.isOpen).toBe(true);
       });
+
+      it("abre a resenha de um livro que ainda está em leitura", () => {
+        resetReviewComposerStore();
+        const { result } = renderBookCardHook({
+          ...baseBook,
+          status: "reading",
+        });
+
+        expect(result.current.showReviewAction).toBe(true);
+
+        act(() => {
+          result.current.openReview();
+        });
+
+        expect(useReviewComposerStore.getState()).toMatchObject({
+          open: true,
+          mode: "compose",
+          book: {
+            id: "1",
+            title: "Test Book",
+            status: "reading",
+            isSolo: false,
+          },
+        });
+      });
+
+      it("esconde a resenha na estante, sem sessão e para quem não participa", () => {
+        expect(
+          renderBookCardHook(
+            { ...baseBook, status: "reading" },
+            { isShelf: true, shelfId: "shelf-1" },
+          ).result.current.showReviewAction,
+        ).toBe(false);
+
+        isLoggedInMock.value = false;
+        expect(
+          renderBookCardHook({ ...baseBook, status: "reading" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+        isLoggedInMock.value = true;
+
+        expect(
+          renderBookCardHook({ ...othersBook, status: "reading" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+      });
     });
   });
 });
