@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(16);
+SELECT plan(17);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -104,6 +104,16 @@ SELECT is(
   'the stored status is the book status at write time'
 );
 
+SELECT is(
+  (
+    SELECT content
+    FROM public.book_reviews
+    WHERE book_id = '00000000-0000-4000-8000-000000000281'
+  ),
+  'Gostei do meio',
+  'the review text is stored trimmed'
+);
+
 UPDATE public.books
 SET status = 'finished'
 WHERE id = '00000000-0000-4000-8000-000000000281';
@@ -113,7 +123,7 @@ SELECT is(
     '00000000-0000-4000-8000-000000000081',
     $sql$
       UPDATE public.book_reviews
-      SET content = 'Terminei e gostei'
+      SET content = '  Terminei e gostei  '
       WHERE user_id = '00000000-0000-4000-8000-000000000081'
         AND book_id = '00000000-0000-4000-8000-000000000281'
     $sql$
@@ -140,8 +150,8 @@ SELECT is(
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000281'
   ),
-  'Gostei do meio',
-  'the review text is stored trimmed'
+  'Terminei e gostei',
+  'the edited review text is stored'
 );
 
 UPDATE public.books
