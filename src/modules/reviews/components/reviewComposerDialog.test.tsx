@@ -92,4 +92,28 @@ describe("ReviewComposerDialog", () => {
     await user.type(screen.getByLabelText("O que você achou"), "Ainda lendo");
     expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
   });
+
+  it("na finalização de livro pausado, estrelas sozinhas não salvam só a avaliação", async () => {
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "finish",
+      book: {
+        id: "book-3",
+        title: "Duna",
+        author: "Frank Herbert",
+        imageUrl: null,
+        status: "paused",
+        isSolo: true,
+      },
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    expect(screen.getByText("Leitura pausada")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "4 estrelas" }));
+    expect(screen.queryByRole("button", { name: "Salvar avaliação" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
+    await user.type(screen.getByLabelText("O que você achou"), "Parei no meio");
+    expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeEnabled();
+  });
 });

@@ -183,6 +183,44 @@ describe("PUT /api/reviews", () => {
     expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
   });
 
+  it("recusa a resenha sem estrelas quando a leitura ainda está em andamento", async () => {
+    const client = clientFor({
+      book: {
+        status: "reading",
+        user_id: USER_ID,
+        chosen_by: USER_ID,
+        readers: [USER_ID],
+      },
+    });
+    const route = await loadRoute(client);
+    const response = await route.PUT(put({ bookId: BOOK_ID, content: "Texto" }));
+    expect(response.status).toBe(400);
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it("não grava avaliação privada quando o status do livro é desconhecido", async () => {
+    const statuses: Array<string | null> = ["Finished", "", null];
+
+    for (const status of statuses) {
+      const client = clientFor({
+        book: {
+          status,
+          user_id: USER_ID,
+          chosen_by: USER_ID,
+          readers: [USER_ID],
+        },
+      });
+      const route = await loadRoute(client);
+      const response = await route.PUT(put({ bookId: BOOK_ID, stars: 4, content: "   " }));
+      expect(response.status, `status ${String(status)}`).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: "Escreva o texto para publicar a resenha.",
+      });
+      expect(client.from).not.toHaveBeenCalledWith("book_reviews");
+      expect(client.from).not.toHaveBeenCalledWith("book_reading_ratings");
+    }
+  });
+
   it("publica a resenha e grava as estrelas quando o livro está finalizado", async () => {
     const client = clientFor({});
     const route = await loadRoute(client);

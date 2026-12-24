@@ -25,6 +25,35 @@ describe("book reviews any status migration contract", () => {
     );
   });
 
+  it("a avaliação privada continua restrita à leitura finalizada", async () => {
+    const ratingsSql = await readFile(
+      resolve(migrationsDir, "20260518120000_book_reading_ratings.sql"),
+      "utf8",
+    );
+    const later = await laterMigrationSql("20260518120000_book_reading_ratings.sql");
+
+    expect(ratingsSql).toContain(
+      "CREATE POLICY book_reading_ratings_insert_finished_participant",
+    );
+    expect(ratingsSql).toContain(
+      "CREATE POLICY book_reading_ratings_update_finished_participant",
+    );
+    expect(policySql(ratingsSql, "book_reading_ratings_insert_finished_participant")).toContain(
+      "b.status = 'finished'::public.book_status",
+    );
+    expect(policySql(ratingsSql, "book_reading_ratings_update_finished_participant")).toContain(
+      "b.status = 'finished'::public.book_status",
+    );
+    expect(later).not.toContain("DROP POLICY book_reading_ratings_insert_finished_participant");
+    expect(later).not.toContain("DROP POLICY book_reading_ratings_update_finished_participant");
+    expect(later).not.toContain(
+      "CREATE POLICY book_reading_ratings_insert_finished_participant",
+    );
+    expect(later).not.toContain(
+      "CREATE POLICY book_reading_ratings_update_finished_participant",
+    );
+  });
+
   it("ainda recusa livro ausente, apara o texto e grava o status atual", async () => {
     const latest = await latestFunctionSql("book_reviews_before_write");
     const missingBook = latest.indexOf("IF v_status IS NULL THEN");
@@ -65,4 +94,21 @@ function functionSql(sql: string, name: string) {
   if (start === -1) return "";
   const next = sql.indexOf("CREATE OR REPLACE FUNCTION", start + 1);
   return sql.slice(start, next === -1 ? undefined : next);
+}
+
+function policySql(sql: string, name: string) {
+  const start = sql.indexOf(`CREATE POLICY ${name}`);
+  if (start === -1) return "";
+  const next = sql.indexOf("CREATE POLICY", start + 1);
+  return sql.slice(start, next === -1 ? undefined : next);
+}
+
+async function laterMigrationSql(afterFile: string) {
+  const files = (await readdir(migrationsDir))
+    .filter((file) => file.endsWith(".sql") && file > afterFile)
+    .sort();
+  const chunks = await Promise.all(
+    files.map((file) => readFile(resolve(migrationsDir, file), "utf8")),
+  );
+  return chunks.join("\n");
 }
