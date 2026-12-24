@@ -57,6 +57,7 @@ export function useFocusScreen(): FocusScreenViewModel {
 
   const { books, isLoading: booksLoading, isError: booksError } = useFocusBooks(
     pages,
+    selectedBookId,
   );
 
   const selectedBook = useMemo(
@@ -178,6 +179,8 @@ export function useFocusScreen(): FocusScreenViewModel {
     const book = books.find((item) => item.id === pending.selectedBookId) ?? null;
     const durationSeconds = focusSummaryDurationSeconds(pending);
 
+    if (pending.selectedBookId && !book && booksError) return;
+
     openSummary({
       startedAt: pending.startedAt ?? pending.updatedAt,
       finishedAt: pending.updatedAt,
@@ -188,7 +191,7 @@ export function useFocusScreen(): FocusScreenViewModel {
       estimatedPages: estimateFocusPages(durationSeconds / 60, estimates.speed),
     });
     pendingSummaryRef.current = null;
-  }, [books, booksLoading, estimates.speed, openSummary, timer.status]);
+  }, [books, booksError, booksLoading, estimates.speed, openSummary, timer.status]);
 
   useEffect(() => {
     if (!userId || !isReady || hydratedUserIdRef.current !== userId) return;

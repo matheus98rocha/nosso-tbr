@@ -114,4 +114,47 @@ describe("useFocusBooks", () => {
 
     expect(result.current.books).toEqual([]);
   });
+
+  it("busca o livro selecionado quando ele não está na lista de leitura", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [book], total: 1 };
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.books[0]?.id).toBe("book-1"));
+    expect(mockGetAll).toHaveBeenCalledWith({
+      bookId: "book-1",
+      relationshipUserValues: ["user-1"],
+      page: 0,
+      pageSize: 1,
+    });
+  });
+
+  it("mantém o livro da sessão quando a lista de leitura falha", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [book], total: 1 };
+        }
+
+        throw new Error("books failed");
+      },
+    );
+
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.books[0]?.id).toBe("book-1"));
+    expect(result.current.isError).toBe(false);
+  });
 });
