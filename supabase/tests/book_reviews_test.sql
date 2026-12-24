@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(17);
+SELECT plan(22);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -50,6 +50,16 @@ VALUES
     ]::uuid[],
     'finished',
     '00000000-0000-4000-8000-000000000081'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000283',
+    'Livro abandonado',
+    '00000000-0000-4000-8000-000000000181',
+    '00000000-0000-4000-8000-000000000081',
+    90,
+    ARRAY['00000000-0000-4000-8000-000000000081']::uuid[],
+    'abandoned',
+    '00000000-0000-4000-8000-000000000081'
   );
 
 CREATE OR REPLACE FUNCTION pg_temp.review_as(
@@ -84,12 +94,35 @@ SELECT is(
         '00000000-0000-4000-8000-000000000081',
         '00000000-0000-4000-8000-000000000281',
         5,
+        'Ainda lendo'
+      )
+    $sql$
+  ),
+  'P0001',
+  'a participant cannot publish a review while the book is still being read'
+);
+
+RESET ROLE;
+
+UPDATE public.books
+SET status = 'finished'
+WHERE id = '00000000-0000-4000-8000-000000000281';
+
+SELECT is(
+  pg_temp.review_as(
+    '00000000-0000-4000-8000-000000000081',
+    $sql$
+      INSERT INTO public.book_reviews (user_id, book_id, stars, content)
+      VALUES (
+        '00000000-0000-4000-8000-000000000081',
+        '00000000-0000-4000-8000-000000000281',
+        5,
         '  Gostei do meio  '
       )
     $sql$
   ),
   'ok',
-  'a participant can publish a review while the book is still being read'
+  'a participant can publish a review after finishing the book'
 );
 
 RESET ROLE;
@@ -100,7 +133,7 @@ SELECT is(
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000281'
   ),
-  'reading',
+  'finished',
   'the stored status is the book status at write time'
 );
 
@@ -113,10 +146,6 @@ SELECT is(
   'Gostei do meio',
   'the review text is stored trimmed'
 );
-
-UPDATE public.books
-SET status = 'finished'
-WHERE id = '00000000-0000-4000-8000-000000000281';
 
 SELECT is(
   pg_temp.review_as(
@@ -136,22 +165,42 @@ RESET ROLE;
 
 SELECT is(
   (
-    SELECT reading_status::text
-    FROM public.book_reviews
-    WHERE book_id = '00000000-0000-4000-8000-000000000281'
-  ),
-  'finished',
-  'editing the review stores the current book status'
-);
-
-SELECT is(
-  (
     SELECT content
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000281'
   ),
   'Terminei e gostei',
   'the edited review text is stored'
+);
+
+UPDATE public.books
+SET status = 'abandoned'
+WHERE id = '00000000-0000-4000-8000-000000000281';
+
+SELECT is(
+  pg_temp.review_as(
+    '00000000-0000-4000-8000-000000000081',
+    $sql$
+      UPDATE public.book_reviews
+      SET stars = 3
+      WHERE user_id = '00000000-0000-4000-8000-000000000081'
+        AND book_id = '00000000-0000-4000-8000-000000000281'
+    $sql$
+  ),
+  'ok',
+  'a participant can edit only the stars after abandoning the book'
+);
+
+RESET ROLE;
+
+SELECT is(
+  (
+    SELECT reading_status::text || ':' || stars::text
+    FROM public.book_reviews
+    WHERE book_id = '00000000-0000-4000-8000-000000000281'
+  ),
+  'abandoned:3',
+  'editing only the stars stores the current book status'
 );
 
 UPDATE public.books
@@ -164,9 +213,25 @@ SELECT is(
     FROM public.book_reviews
     WHERE book_id = '00000000-0000-4000-8000-000000000281'
   ),
-  'finished',
+  'abandoned',
   'a later book status change does not rewrite the review'
 );
+
+SELECT is(
+  pg_temp.review_as(
+    '00000000-0000-4000-8000-000000000081',
+    $sql$
+      UPDATE public.book_reviews
+      SET content = 'Pausado de novo'
+      WHERE user_id = '00000000-0000-4000-8000-000000000081'
+        AND book_id = '00000000-0000-4000-8000-000000000281'
+    $sql$
+  ),
+  'P0001',
+  'a participant cannot edit the review after the book leaves finished or abandoned'
+);
+
+RESET ROLE;
 
 SELECT is(
   pg_temp.review_as(
@@ -175,7 +240,7 @@ SELECT is(
       INSERT INTO public.book_reviews (user_id, book_id, stars, content)
       VALUES (
         '00000000-0000-4000-8000-000000000083',
-        '00000000-0000-4000-8000-000000000281',
+        '00000000-0000-4000-8000-000000000282',
         3,
         'Não participo'
       )
@@ -205,6 +270,17 @@ SELECT is(
 );
 
 RESET ROLE;
+
+SELECT is(
+  (
+    SELECT stars
+    FROM public.book_reading_ratings
+    WHERE user_id = '00000000-0000-4000-8000-000000000081'
+      AND book_id = '00000000-0000-4000-8000-000000000282'
+  ),
+  4::smallint,
+  'publishing a finished review with stars writes the private rating'
+);
 
 SELECT is(
   pg_temp.review_as(
@@ -283,7 +359,9 @@ VALUES (
   '00000000-0000-4000-8000-000000000081',
   '00000000-0000-4000-8000-000000000282',
   2
-);
+)
+ON CONFLICT (user_id, book_id)
+DO UPDATE SET stars = EXCLUDED.stars;
 
 SELECT is(
   (
@@ -295,34 +373,43 @@ SELECT is(
   'saving the private rating updates the review stars'
 );
 
-UPDATE public.books
-SET status = 'paused'
-WHERE id = '00000000-0000-4000-8000-000000000282';
-
 SELECT is(
   pg_temp.review_as(
     '00000000-0000-4000-8000-000000000081',
     $sql$
-      UPDATE public.book_reviews
-      SET stars = 1, content = 'Leitura em grupo, pausada'
-      WHERE user_id = '00000000-0000-4000-8000-000000000081'
-        AND book_id = '00000000-0000-4000-8000-000000000282'
+      INSERT INTO public.book_reviews (user_id, book_id, stars, content)
+      VALUES (
+        '00000000-0000-4000-8000-000000000081',
+        '00000000-0000-4000-8000-000000000283',
+        NULL,
+        'Parei no meio'
+      )
     $sql$
   ),
   'ok',
-  'a participant can edit the review after the book leaves finished'
+  'a participant can publish an abandoned review without stars'
 );
 
 RESET ROLE;
 
 SELECT is(
   (
-    SELECT reading_status::text || ':' || stars::text
+    SELECT stars IS NULL AND reading_status::text = 'abandoned'
     FROM public.book_reviews
-    WHERE book_id = '00000000-0000-4000-8000-000000000282'
+    WHERE book_id = '00000000-0000-4000-8000-000000000283'
   ),
-  'paused:1',
-  'editing the review stores the current paused status and stars'
+  true,
+  'an abandoned review can be stored without stars'
+);
+
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM public.book_reading_ratings
+    WHERE book_id = '00000000-0000-4000-8000-000000000283'
+  ),
+  0,
+  'an abandoned review does not write a private rating'
 );
 
 DO $$

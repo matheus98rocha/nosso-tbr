@@ -399,6 +399,25 @@ describe("useBookCard", () => {
         expect(result.current.showBookOptionsMenu).toBe(false);
       });
 
+      it("mostra a ação de resenha só em livro finalizado ou abandonado", () => {
+        expect(
+          renderBookCardHook({ ...baseBook, status: "finished" }).result.current
+            .showReviewAction,
+        ).toBe(true);
+        expect(
+          renderBookCardHook({ ...baseBook, status: "abandoned" }).result.current
+            .showReviewAction,
+        ).toBe(true);
+        expect(
+          renderBookCardHook({ ...baseBook, status: "reading" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+        expect(
+          renderBookCardHook({ ...baseBook, status: "paused" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+      });
+
       it("dispara toggle de favorito em livro finished do usuário", () => {
         const { result } = renderBookCardHook({
           ...baseBook,

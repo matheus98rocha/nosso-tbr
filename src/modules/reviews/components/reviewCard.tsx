@@ -127,18 +127,23 @@ export default function ReviewCard({ review, onReact }: ReviewCardProps) {
         </div>
       </div>
 
-      <div
-        className="mt-3 flex items-center gap-0.5 text-amber-500"
-        aria-label={`${review.stars} de 5 estrelas`}
-      >
-        {[1, 2, 3, 4, 5].map((step) => (
-          <Star
-            key={step}
-            className={cn("size-4", step <= review.stars ? "fill-current" : "text-muted-foreground/40")}
-            aria-hidden
-          />
-        ))}
-      </div>
+      {review.stars !== null ? (
+        <div
+          className="mt-3 flex items-center gap-0.5 text-amber-500"
+          aria-label={`${review.stars} de 5 estrelas`}
+        >
+          {[1, 2, 3, 4, 5].map((step) => (
+            <Star
+              key={step}
+              className={cn(
+                "size-4",
+                step <= (review.stars ?? 0) ? "fill-current" : "text-muted-foreground/40",
+              )}
+              aria-hidden
+            />
+          ))}
+        </div>
+      ) : null}
 
       <p
         className={cn(

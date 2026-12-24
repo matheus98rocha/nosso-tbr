@@ -44,6 +44,10 @@ export function currentBookStatus(status: string): CurrentBookStatusPresentation
   return PRESENTATION.not_started;
 }
 
+export function reviewAllowed(status: string) {
+  return status === "finished" || status === "abandoned";
+}
+
 export function reviewStarsAvailable(status: string) {
-  return status in PRESENTATION;
+  return reviewAllowed(status);
 }

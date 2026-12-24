@@ -155,7 +155,7 @@ export class ReviewsService {
         ? mapReviewMine(
             reviewResult.data as {
               id: string;
-              stars: number;
+              stars: number | null;
               content: string;
               reading_status: string;
             },
@@ -223,7 +223,7 @@ export class ReviewsService {
     return ((data ?? []) as ReviewCommentRow[]).map(mapReviewComment);
   }
 
-  upsert(input: { bookId: string; stars: number; content: string }) {
+  upsert(input: { bookId: string; stars: number | null; content: string }) {
     return apiJson<UpsertReviewResult>("/api/reviews", {
       method: "PUT",
       body: JSON.stringify(input),

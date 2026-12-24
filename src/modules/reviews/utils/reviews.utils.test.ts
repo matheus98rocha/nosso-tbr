@@ -29,7 +29,7 @@ describe("resenhas", () => {
     expect(reviewStatusLabel("desconhecido").label).toBe("Ainda não começou");
   });
 
-  it("conta os caracteres e só publica com estrelas e texto", () => {
+  it("conta os caracteres e publica com texto, com ou sem estrelas", () => {
     expect(reviewContentState("abc").counter).toBe("3/500");
     expect(reviewContentState("a".repeat(450)).tone).toBe("warn");
     expect(reviewContentState("a".repeat(500)).tone).toBe("limit");
@@ -53,13 +53,22 @@ describe("resenhas", () => {
     expect(
       canSubmitReview({
         mode: "compose",
+        stars: null,
+        content: "Um livro",
+        bookStatus: "finished",
+      }),
+    ).toMatchObject({ publishesReview: true, starsAvailable: true, ok: true });
+    expect(
+      canSubmitReview({
+        mode: "compose",
         stars: 4,
         content: "Um livro",
         bookStatus: "reading",
       }),
-    ).toMatchObject({ publishesReview: true, starsAvailable: true, ok: true });
+    ).toMatchObject({ publishesReview: false, starsAvailable: false, ok: false });
     expect(reviewStarsAvailable("finished")).toBe(true);
-    expect(reviewStarsAvailable("paused")).toBe(true);
+    expect(reviewStarsAvailable("abandoned")).toBe(true);
+    expect(reviewStarsAvailable("paused")).toBe(false);
     expect(currentBookStatus("finished").label).toBe("Leitura finalizada");
     expect(currentBookStatus("reading").label).toBe("Lendo agora");
     expect(currentBookStatus("abandoned").label).toBe("Livro abandonado");
@@ -106,11 +115,25 @@ describe("resenhas", () => {
     ).toBe(false);
   });
 
-  it("libera estrelas em qualquer status e ignora autor vazio na busca", () => {
-    const statuses = ["reading", "paused", "abandoned", "planned", "not_started"] as const;
+  it("libera resenha e estrelas só em finalizado ou abandonado", () => {
+    expect(reviewStarsAvailable("abandoned")).toBe(true);
+    expect(
+      canSubmitReview({
+        mode: "compose",
+        stars: null,
+        content: "Texto",
+        bookStatus: "abandoned",
+      }),
+    ).toMatchObject({
+      publishesReview: true,
+      savesRatingOnly: false,
+      starsAvailable: true,
+      ok: true,
+    });
 
-    for (const status of statuses) {
-      expect(reviewStarsAvailable(status)).toBe(true);
+    const blocked = ["reading", "paused", "planned", "not_started"] as const;
+    for (const status of blocked) {
+      expect(reviewStarsAvailable(status)).toBe(false);
       expect(
         canSubmitReview({
           mode: "compose",
@@ -119,22 +142,9 @@ describe("resenhas", () => {
           bookStatus: status,
         }),
       ).toMatchObject({
-        publishesReview: true,
-        savesRatingOnly: false,
-        starsAvailable: true,
-        ok: true,
-      });
-      expect(
-        canSubmitReview({
-          mode: "finish",
-          stars: 5,
-          content: "",
-          bookStatus: status,
-        }),
-      ).toMatchObject({
         publishesReview: false,
         savesRatingOnly: false,
-        starsAvailable: true,
+        starsAvailable: false,
         ok: false,
       });
     }
