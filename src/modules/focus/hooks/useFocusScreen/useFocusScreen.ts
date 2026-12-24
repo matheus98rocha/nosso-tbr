@@ -55,6 +55,7 @@ export function useFocusScreen(): FocusScreenViewModel {
 
   const { books, isLoading: booksLoading, isError: booksError } = useFocusBooks(
     pages,
+    selectedBookId,
   );
 
   const selectedBook = useMemo(
@@ -190,6 +191,8 @@ export function useFocusScreen(): FocusScreenViewModel {
 
     const book = books.find((item) => item.id === pending.selectedBookId) ?? null;
 
+    if (pending.selectedBookId && !book && booksError) return;
+
     openSummary({
       startedAt: pending.startedAt ?? pending.updatedAt,
       finishedAt: pending.updatedAt,
@@ -203,7 +206,7 @@ export function useFocusScreen(): FocusScreenViewModel {
       ),
     });
     pendingSummaryRef.current = null;
-  }, [books, booksLoading, estimates.speed, openSummary, timer.status]);
+  }, [books, booksError, booksLoading, estimates.speed, openSummary, timer.status]);
 
   useEffect(() => {
     if (!userId || !isReady || hydratedUserIdRef.current !== userId) return;
@@ -451,6 +454,10 @@ export function useFocusScreen(): FocusScreenViewModel {
   }, [closeSummary, clearSessionState]);
 
   const handleFinishSession = useCallback(() => {
+    const current = timerRef.current;
+    const startedAt = current?.startedAt ?? null;
+    const endsAt = current?.endsAt ?? null;
+    const mode = current?.mode ?? "timer";
     const seconds = finishTimer();
 
     if (seconds < FOCUS_MIN_VALID_SESSION_SECONDS) {
@@ -458,8 +465,33 @@ export function useFocusScreen(): FocusScreenViewModel {
       return;
     }
 
+    if (selectedBookId && !selectedBook) {
+      pendingSummaryRef.current = {
+        mode,
+        status: "finished",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: seconds,
+        durationSeconds: Math.max(1, Math.round(seconds)),
+        selectedBookId,
+        goalPages,
+        targetPage,
+        muted,
+        updatedAt: new Date().toISOString(),
+      };
+      return;
+    }
+
     buildSummaryRef.current(seconds);
-  }, [finishTimer, resetTimer]);
+  }, [
+    finishTimer,
+    goalPages,
+    muted,
+    resetTimer,
+    selectedBook,
+    selectedBookId,
+    targetPage,
+  ]);
 
   const canFinish =
     (timer.status === "running" || timer.status === "paused") &&
