@@ -51,7 +51,6 @@ export function useFocusScreen(): FocusScreenViewModel {
   const skipPersistRef = useRef(true);
   const pendingSummaryRef = useRef<FocusActiveSession | null>(null);
   const timerRef = useRef<ReturnType<typeof useFocusTimer> | null>(null);
-  const buildSummaryRef = useRef<(seconds?: number) => void>(() => undefined);
 
   const { books, isLoading: booksLoading, isError: booksError } = useFocusBooks(
     pages,
@@ -82,25 +81,6 @@ export function useFocusScreen(): FocusScreenViewModel {
     targetPage,
     durationMinutes,
   });
-
-  buildSummaryRef.current = (secondsOverride) => {
-    const elapsedSeconds =
-      secondsOverride ??
-      timerRef.current?.elapsedSeconds ??
-      FOCUS_MIN_VALID_SESSION_SECONDS;
-    const durationSeconds = Math.max(1, Math.round(elapsedSeconds));
-    const now = new Date().toISOString();
-
-    openSummary({
-      startedAt: timerRef.current?.startedAt ?? now,
-      finishedAt: now,
-      durationSeconds,
-      mode: timerRef.current?.mode ?? "timer",
-      book: selectedBook,
-      goalPages,
-      estimatedPages: estimateFocusPages(durationSeconds / 60, estimates.speed),
-    });
-  };
 
   const handleTimerFinish = useCallback(() => {
     playSound();
@@ -465,30 +445,24 @@ export function useFocusScreen(): FocusScreenViewModel {
       return;
     }
 
-    if (selectedBookId && !selectedBook) {
-      pendingSummaryRef.current = {
-        mode,
-        status: "finished",
-        startedAt,
-        endsAt,
-        accumulatedSeconds: seconds,
-        durationSeconds: Math.max(1, Math.round(seconds)),
-        selectedBookId,
-        goalPages,
-        targetPage,
-        muted,
-        updatedAt: new Date().toISOString(),
-      };
-      return;
-    }
-
-    buildSummaryRef.current(seconds);
+    pendingSummaryRef.current = {
+      mode,
+      status: "finished",
+      startedAt,
+      endsAt,
+      accumulatedSeconds: seconds,
+      durationSeconds: Math.max(1, Math.round(seconds)),
+      selectedBookId,
+      goalPages,
+      targetPage,
+      muted,
+      updatedAt: new Date().toISOString(),
+    };
   }, [
     finishTimer,
     goalPages,
     muted,
     resetTimer,
-    selectedBook,
     selectedBookId,
     targetPage,
   ]);
