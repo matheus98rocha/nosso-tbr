@@ -2,7 +2,7 @@ import {
   FOCUS_DEFAULT_SPEED,
   FOCUS_MIN_SESSIONS_FOR_SPEED,
 } from "../../constants/focusSession";
-import type { FocusSession } from "../../types/focus.types";
+import type { FocusMode, FocusSession } from "../../types/focus.types";
 import { normalizeFocusMinutes } from "../normalizeFocusMinutes";
 import { normalizeFocusPages } from "../normalizeFocusPages";
 
@@ -36,6 +36,22 @@ export function suggestFocusMinutes(pages: number, speed: number): number | null
   }
 
   return normalizeFocusMinutes(Math.ceil(normalizedPages / speed));
+}
+
+export function focusSummaryDurationSeconds(session: {
+  mode: FocusMode;
+  status: string;
+  accumulatedSeconds: number;
+  durationSeconds: number;
+}): number {
+  const elapsedSeconds =
+    session.status === "finished" || session.mode === "stopwatch"
+      ? session.accumulatedSeconds
+      : session.durationSeconds;
+  const resolvedSeconds =
+    elapsedSeconds > 0 ? elapsedSeconds : session.durationSeconds;
+
+  return Math.max(1, Math.round(resolvedSeconds));
 }
 
 export function estimateFocusPages(minutes: number, speed: number): number {
