@@ -12,7 +12,10 @@ import {
 import type { FocusActiveSession, FocusMode } from "../../types/focus.types";
 import type { FocusScreenViewModel } from "../../types/focus.components.types";
 import { computeFocusPageRange, normalizeFocusBookPage } from "../../utils/focusPageRange";
-import { estimateFocusPages } from "../../utils/focusEstimates";
+import {
+  estimateFocusPages,
+  focusSummaryDurationSeconds,
+} from "../../utils/focusEstimates";
 import { normalizeFocusPages } from "../../utils/normalizeFocusPages";
 import { useFocusBooks } from "../useFocusBooks";
 import { useFocusEstimates } from "../useFocusEstimates";
@@ -84,14 +87,18 @@ export function useFocusScreen(): FocusScreenViewModel {
   const handleTimerFinish = useCallback(() => {
     playSound();
     const current = timerRef.current;
+    const completedSeconds =
+      current?.mode === "stopwatch"
+        ? (current.elapsedSeconds ?? current.accumulatedSeconds)
+        : (current?.durationSeconds ?? FOCUS_MIN_VALID_SESSION_SECONDS);
+
     pendingSummaryRef.current = {
       mode: current?.mode ?? "timer",
       status: "finished",
       startedAt: current?.startedAt ?? null,
       endsAt: current?.endsAt ?? null,
-      accumulatedSeconds: current?.accumulatedSeconds ?? 0,
-      durationSeconds:
-        current?.durationSeconds ?? FOCUS_MIN_VALID_SESSION_SECONDS,
+      accumulatedSeconds: completedSeconds,
+      durationSeconds: completedSeconds,
       selectedBookId,
       goalPages,
       targetPage,
@@ -169,18 +176,16 @@ export function useFocusScreen(): FocusScreenViewModel {
     if (!pending || booksLoading) return;
 
     const book = books.find((item) => item.id === pending.selectedBookId) ?? null;
+    const durationSeconds = focusSummaryDurationSeconds(pending);
 
     openSummary({
       startedAt: pending.startedAt ?? pending.updatedAt,
       finishedAt: pending.updatedAt,
-      durationSeconds: Math.max(1, Math.round(pending.durationSeconds)),
+      durationSeconds,
       mode: pending.mode,
       book,
       goalPages: pending.goalPages,
-      estimatedPages: estimateFocusPages(
-        pending.durationSeconds / 60,
-        estimates.speed,
-      ),
+      estimatedPages: estimateFocusPages(durationSeconds / 60, estimates.speed),
     });
     pendingSummaryRef.current = null;
   }, [books, booksLoading, estimates.speed, openSummary, timer.status]);

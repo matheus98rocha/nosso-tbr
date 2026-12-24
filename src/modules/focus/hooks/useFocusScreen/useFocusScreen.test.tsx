@@ -363,6 +363,83 @@ describe("useFocusScreen", () => {
     expect(result.current.canFinish).toBe(false);
   });
 
+  it("reabre o resumo com a duração efetiva da sessão finalizada", async () => {
+    window.localStorage.setItem(
+      "nosso-tbr:focus:pages:user-1",
+      JSON.stringify({ "book-1": 30 }),
+    );
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "stopwatch",
+        status: "finished",
+        startedAt: null,
+        endsAt: null,
+        accumulatedSeconds: 180,
+        durationSeconds: 1500,
+        selectedBookId: "book-1",
+        goalPages: null,
+        targetPage: null,
+        muted: false,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.summary).not.toBeNull());
+    expect(result.current.summary?.durationSeconds).toBe(180);
+    expect(result.current.suggestedPage).toBe(33);
+  });
+
+  it("mantém a duração efetiva do cronômetro depois de encerrar e recarregar", async () => {
+    const { result, unmount } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksLoading).toBe(false));
+
+    act(() => {
+      result.current.onModeChange("stopwatch");
+    });
+    act(() => {
+      result.current.onBookChange("book-1");
+    });
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      vi.advanceTimersByTime(180_000);
+    });
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.summary?.durationSeconds).toBe(180);
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("nosso-tbr:focus:active:user-1") ?? "null",
+    ) as { accumulatedSeconds: number; durationSeconds: number; status: string };
+
+    expect(stored).toMatchObject({
+      status: "finished",
+      accumulatedSeconds: 180,
+      durationSeconds: 1500,
+    });
+
+    unmount();
+    vi.useRealTimers();
+
+    const remounted = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() =>
+      expect(remounted.result.current.summary?.durationSeconds).toBe(180),
+    );
+    expect(remounted.result.current.suggestedPage).toBe(4);
+  });
+
   it("não deixa reinício, modo ou livro apagarem a sessão finalizada antes do resumo", async () => {
     const otherBook = { ...book, id: "book-2", title: "Duna" };
     mockGetAll.mockResolvedValue({ data: [book, otherBook], total: 2 });
