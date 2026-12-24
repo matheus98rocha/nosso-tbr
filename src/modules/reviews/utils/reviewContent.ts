@@ -2,7 +2,7 @@ import type { Status } from "@/types/books.types";
 
 import { REVIEW_MAX_LENGTH, REVIEW_WARN_LENGTH } from "../constants";
 import type { ReviewComposerMode } from "../types";
-import { reviewStarsAvailable } from "./currentBookStatus";
+import { reviewAllowed, reviewStarsAvailable } from "./currentBookStatus";
 
 export type ReviewContentTone = "ok" | "warn" | "limit";
 
@@ -26,12 +26,20 @@ export function canSubmitReview(input: {
   content: string;
   bookStatus: Status;
 }) {
+  const allowed = reviewAllowed(input.bookStatus);
   const starsAvailable = reviewStarsAvailable(input.bookStatus);
+  const starsMissing = input.stars === null;
   const starsOk =
-    starsAvailable && input.stars !== null && input.stars >= 1 && input.stars <= 5;
+    starsMissing ||
+    (starsAvailable && input.stars !== null && input.stars >= 1 && input.stars <= 5);
   const text = input.content.trim();
-  const publishesReview = starsOk && text.length > 0;
-  const savesRatingOnly = input.mode === "finish" && starsOk && text.length === 0;
+  const publishesReview = allowed && starsOk && text.length > 0;
+  const savesRatingOnly =
+    input.mode === "finish" &&
+    input.bookStatus === "finished" &&
+    !starsMissing &&
+    starsOk &&
+    text.length === 0;
 
   return {
     publishesReview,

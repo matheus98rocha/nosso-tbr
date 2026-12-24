@@ -399,7 +399,96 @@ describe("useReviewComposerForm", () => {
     });
   });
 
-  it("não publica a resenha salva quando a leitura deixou de estar finalizada", async () => {
+  it("publica a resenha salva quando o livro foi abandonado", async () => {
+    getMineByBookId.mockResolvedValue({
+      review: aliceReview,
+      ratingStars: 5,
+      bookStatus: "abandoned",
+    });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: null,
+        imageUrl: null,
+        status: "abandoned",
+        isSolo: true,
+      },
+    });
+    upsert.mockResolvedValue({ published: true, reviewId: "review-alice", stars: 1 });
+
+    const { result } = renderForm();
+
+    await waitFor(() => {
+      expect(result.current.content).toBe("Texto privado da Alice");
+    });
+    expect(result.current.book?.status).toBe("abandoned");
+    expect(result.current.stars).toBe(5);
+    expect(result.current.starsAvailable).toBe(true);
+    expect(result.current.submission.ok).toBe(true);
+
+    act(() => {
+      result.current.setStars(1);
+    });
+    expect(result.current.stars).toBe(1);
+
+    act(() => {
+      result.current.submit();
+    });
+    await waitFor(() => {
+      expect(upsert).toHaveBeenCalledWith({
+        bookId: "book-1",
+        stars: 1,
+        content: "Texto privado da Alice",
+      });
+    });
+  });
+
+  it("usa o status ao vivo e não apaga a resenha se a leitura deixou de estar finalizada", async () => {
+    getMineByBookId.mockResolvedValue({
+      review: aliceReview,
+      ratingStars: 5,
+      bookStatus: "reading",
+    });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "finish",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: null,
+        imageUrl: null,
+        status: "finished",
+        isSolo: true,
+      },
+    });
+
+    const { result } = renderForm();
+
+    await waitFor(() => {
+      expect(result.current.book?.status).toBe("reading");
+    });
+    expect(result.current.content).toBe("Texto privado da Alice");
+
+    act(() => {
+      result.current.setContent("   ");
+    });
+    expect(result.current.submission).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      ok: false,
+    });
+
+    act(() => {
+      result.current.submit();
+    });
+    expect(deleteReview).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("não apaga a resenha ao limpar o texto se o livro não está finalizado", async () => {
     getMineByBookId.mockResolvedValue({
       review: aliceReview,
       ratingStars: 5,
@@ -423,64 +512,67 @@ describe("useReviewComposerForm", () => {
     await waitFor(() => {
       expect(result.current.content).toBe("Texto privado da Alice");
     });
-    expect(result.current.book?.status).toBe("reading");
-    expect(result.current.stars).toBe(5);
-    expect(result.current.starsAvailable).toBe(false);
-    expect(result.current.submission.ok).toBe(false);
 
     act(() => {
-      result.current.setStars(1);
+      result.current.setContent("   ");
     });
-    expect(result.current.stars).toBe(5);
+    expect(result.current.submission.ok).toBe(false);
 
     act(() => {
       result.current.submit();
     });
+    expect(deleteReview).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
   });
 
-  it("não salva a avaliação na finalização se o livro não está finalizado", async () => {
+  it("publica a resenha sem estrelas e não salva só a avaliação se o livro foi abandonado", async () => {
     getMineByBookId.mockResolvedValue({
       review: null,
       ratingStars: null,
-      bookStatus: "paused",
+      bookStatus: "abandoned",
     });
     useReviewComposerStore.setState({
       open: true,
-      mode: "finish",
+      mode: "compose",
       book: {
         id: "book-2",
         title: "1984",
         author: "George Orwell",
         imageUrl: null,
-        status: "paused",
+        status: "abandoned",
         isSolo: false,
       },
     });
+    upsert.mockResolvedValue({ published: true, reviewId: "review-2", stars: null });
 
     const { result } = renderForm();
 
     await waitFor(() => {
-      expect(result.current.book?.status).toBe("paused");
+      expect(result.current.book?.status).toBe("abandoned");
     });
+
+    expect(result.current.starsAvailable).toBe(true);
+    expect(result.current.submission.ok).toBe(false);
 
     act(() => {
-      result.current.setStars(4);
-      result.current.setContent("Quase");
+      result.current.setContent("Parei");
     });
-
-    expect(result.current.stars).toBeNull();
-    expect(result.current.starsAvailable).toBe(false);
     expect(result.current.submission).toMatchObject({
-      publishesReview: false,
+      publishesReview: true,
       savesRatingOnly: false,
-      ok: false,
+      ok: true,
     });
 
     act(() => {
       result.current.submit();
     });
-    expect(upsert).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(upsert).toHaveBeenCalledWith({
+        bookId: "book-2",
+        stars: null,
+        content: "Parei",
+      });
+    });
   });
 
   it("não exclui a resenha de outro livro quando a finalização troca o livro após limpar o texto", async () => {

@@ -29,7 +29,7 @@ describe("resenhas", () => {
     expect(reviewStatusLabel("desconhecido").label).toBe("Ainda não começou");
   });
 
-  it("conta os caracteres e só publica com estrelas e texto", () => {
+  it("conta os caracteres e publica com texto, com ou sem estrelas", () => {
     expect(reviewContentState("abc").counter).toBe("3/500");
     expect(reviewContentState("a".repeat(450)).tone).toBe("warn");
     expect(reviewContentState("a".repeat(500)).tone).toBe("limit");
@@ -53,12 +53,21 @@ describe("resenhas", () => {
     expect(
       canSubmitReview({
         mode: "compose",
+        stars: null,
+        content: "Um livro",
+        bookStatus: "finished",
+      }),
+    ).toMatchObject({ publishesReview: true, starsAvailable: true, ok: true });
+    expect(
+      canSubmitReview({
+        mode: "compose",
         stars: 4,
         content: "Um livro",
         bookStatus: "reading",
       }),
     ).toMatchObject({ publishesReview: false, starsAvailable: false, ok: false });
     expect(reviewStarsAvailable("finished")).toBe(true);
+    expect(reviewStarsAvailable("abandoned")).toBe(true);
     expect(reviewStarsAvailable("paused")).toBe(false);
     expect(currentBookStatus("finished").label).toBe("Leitura finalizada");
     expect(currentBookStatus("reading").label).toBe("Lendo agora");
@@ -98,22 +107,61 @@ describe("resenhas", () => {
     ).toBe(false);
     expect(
       canSubmitReview({
+        mode: "compose",
+        stars: 4,
+        content: "   ",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      starsAvailable: false,
+      ok: false,
+    });
+    expect(
+      canSubmitReview({
         mode: "finish",
         stars: 5,
         content: "",
         bookStatus: "reading",
       }).ok,
     ).toBe(false);
+    expect(
+      canSubmitReview({
+        mode: "finish",
+        stars: 5,
+        content: "Ainda no meio",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      ok: false,
+    });
   });
 
-  it("só libera estrelas na leitura finalizada e ignora autor vazio na busca", () => {
-    const blocked = ["reading", "paused", "abandoned", "planned", "not_started"] as const;
+  it("libera resenha e estrelas só em finalizado ou abandonado", () => {
+    expect(reviewStarsAvailable("abandoned")).toBe(true);
+    expect(
+      canSubmitReview({
+        mode: "compose",
+        stars: null,
+        content: "Texto",
+        bookStatus: "abandoned",
+      }),
+    ).toMatchObject({
+      publishesReview: true,
+      savesRatingOnly: false,
+      starsAvailable: true,
+      ok: true,
+    });
 
+    const blocked = ["reading", "paused", "planned", "not_started"] as const;
     for (const status of blocked) {
       expect(reviewStarsAvailable(status)).toBe(false);
       expect(
         canSubmitReview({
-          mode: "finish",
+          mode: "compose",
           stars: 5,
           content: "Texto",
           bookStatus: status,

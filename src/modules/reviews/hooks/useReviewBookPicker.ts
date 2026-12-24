@@ -2,7 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 
-import { filterReviewBooks, sortReviewBooksByStatusPriority } from "../utils";
+import {
+  filterReviewBooks,
+  reviewAllowed,
+  sortReviewBooksByStatusPriority,
+} from "../utils";
 import { useReviewBookOptions } from "./useReviewBookOptions";
 
 export function useReviewBookPicker(enabled: boolean) {
@@ -13,7 +17,14 @@ export function useReviewBookPicker(enabled: boolean) {
     setQuery(value);
   }, []);
 
-  const sortedBooks = useMemo(() => sortReviewBooksByStatusPriority(books), [books]);
+  const reviewableBooks = useMemo(
+    () => books.filter((book) => reviewAllowed(book.status) || book.hasReview),
+    [books],
+  );
+  const sortedBooks = useMemo(
+    () => sortReviewBooksByStatusPriority(reviewableBooks),
+    [reviewableBooks],
+  );
   const visibleBooks = useMemo(
     () => filterReviewBooks(sortedBooks, query),
     [sortedBooks, query],

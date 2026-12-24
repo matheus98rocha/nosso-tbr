@@ -8,7 +8,7 @@ import { REVIEWS_COPY } from "@/modules/reviews/constants";
 
 const bodySchema = z.object({
   bookId: z.string().uuid(),
-  stars: z.number().int().min(1).max(5),
+  stars: z.number().int().min(1).max(5).nullable().optional(),
   content: z.string().max(500).optional().default(""),
 });
 
@@ -33,6 +33,7 @@ export async function PUT(request: Request) {
   }
 
   const content = parsed.data.content.trim();
+  const stars = parsed.data.stars ?? null;
   const { data: book, error: bookErr } = await supabase
     .from("books")
     .select("status,user_id,chosen_by,readers")
@@ -57,8 +58,20 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (book.status !== "finished") {
-    return NextResponse.json({ error: REVIEWS_COPY.starsLocked }, { status: 400 });
+  const reviewAllowed = book.status === "finished" || book.status === "abandoned";
+
+  if (content && !reviewAllowed) {
+    return NextResponse.json(
+      { error: REVIEWS_COPY.reviewUnavailable },
+      { status: 400 },
+    );
+  }
+
+  if (!content && !(book.status === "finished" && stars !== null)) {
+    return NextResponse.json(
+      { error: REVIEWS_COPY.reviewNeedsText },
+      { status: 400 },
+    );
   }
 
   let reviewId: string | null = null;
@@ -70,7 +83,7 @@ export async function PUT(request: Request) {
         {
           user_id: auth.user.id,
           book_id: parsed.data.bookId,
-          stars: parsed.data.stars,
+          stars,
           content,
         },
         { onConflict: "user_id,book_id" },
@@ -84,14 +97,14 @@ export async function PUT(request: Request) {
     reviewId = review.id as string;
   }
 
-  if (book.status === "finished") {
+  if (book.status === "finished" && stars !== null) {
     const { error: ratingErr } = await supabase
       .from("book_reading_ratings")
       .upsert(
         {
           user_id: auth.user.id,
           book_id: parsed.data.bookId,
-          stars: parsed.data.stars,
+          stars,
         },
         { onConflict: "user_id,book_id" },
       );
@@ -104,6 +117,6 @@ export async function PUT(request: Request) {
   return NextResponse.json({
     published: Boolean(content),
     reviewId,
-    stars: parsed.data.stars,
+    stars,
   });
 }

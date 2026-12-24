@@ -434,6 +434,73 @@ describe("useFocusScreen", () => {
     expect(result.current.status).toBe("finished");
   });
 
+  it("abre o resumo com o livro da sessão ao encerrar depois dos livros carregarem", async () => {
+    const startedAt = new Date(Date.now() - 90_000).toISOString();
+    const endsAt = new Date(Date.now() + 1_410_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 1500,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksLoading).toBe(false));
+    await waitFor(() => expect(result.current.canFinish).toBe(true));
+    expect(result.current.book?.id).toBe("book-1");
+
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    await waitFor(() => expect(result.current.summary?.book?.id).toBe("book-1"));
+    expect(result.current.summary?.goalPages).toBe(10);
+  });
+
+  it("abre o resumo em modo livre quando a sessão encerrada não tem livro", async () => {
+    const startedAt = new Date(Date.now() - 90_000).toISOString();
+    const endsAt = new Date(Date.now() + 1_410_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 1500,
+        selectedBookId: null,
+        goalPages: null,
+        targetPage: null,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.booksLoading).toBe(false));
+    await waitFor(() => expect(result.current.canFinish).toBe(true));
+
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    await waitFor(() => expect(result.current.summary).not.toBeNull());
+    expect(result.current.summary?.book).toBeNull();
+  });
+
   it("aceita preenchimento rápido de páginas dentro do limite do livro", async () => {
     const { result } = renderHook(() => useFocusScreen(), { wrapper });
 

@@ -7,6 +7,7 @@ export default function ReadingRatingStarsRow({
   displayValue,
   disabled,
   onPick,
+  onClear,
   ariaOwnsSuffix,
 }: ReadingRatingStarsRowProps) {
   const groupDescId =
@@ -49,6 +50,10 @@ export default function ReadingRatingStarsRow({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                if (onClear && displayValue === step) {
+                  onClear();
+                  return;
+                }
                 onPick(step);
               }}
               className={cn(

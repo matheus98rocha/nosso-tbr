@@ -46,7 +46,7 @@ describe("ReviewBookPicker", () => {
     const user = userEvent.setup();
     render(<ReviewBookPicker onSelect={onSelect} />);
 
-    expect(screen.getByText("Lendo agora")).toBeInTheDocument();
+    expect(screen.queryByText("Lendo agora")).not.toBeInTheDocument();
     expect(screen.getByText("Leitura finalizada")).toBeInTheDocument();
     expect(screen.getByText("Editar resenha")).toBeInTheDocument();
 
@@ -65,7 +65,7 @@ describe("ReviewBookPicker", () => {
     });
   });
 
-  it("ordena por padrão: finalizados, em andamento e depois os outros", () => {
+  it("lista só livros finalizados ou abandonados", () => {
     pickerState.books = [
       {
         id: "planned-book",
@@ -118,9 +118,6 @@ describe("ReviewBookPicker", () => {
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
       expect.stringContaining("Finalizado"),
-      expect.stringContaining("Lendo"),
-      expect.stringContaining("Planejado"),
-      expect.stringContaining("Pausado"),
       expect.stringContaining("Abandonado"),
     ]);
   });

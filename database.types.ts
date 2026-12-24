@@ -164,7 +164,7 @@ export type Database = {
           created_at: string
           id: string
           reading_status: string
-          stars: number
+          stars: number | null
           updated_at: string
           user_id: string
         }
@@ -174,7 +174,7 @@ export type Database = {
           created_at?: string
           id?: string
           reading_status?: string
-          stars: number
+          stars?: number | null
           updated_at?: string
           user_id: string
         }
@@ -184,7 +184,7 @@ export type Database = {
           created_at?: string
           id?: string
           reading_status?: string
-          stars?: number
+          stars?: number | null
           updated_at?: string
           user_id?: string
         }
@@ -846,7 +846,7 @@ export type Database = {
           id: string
           like_count: number
           reading_status: string
-          stars: number
+          stars: number | null
           updated_at: string
           user_id: string
           user_reaction: string | null

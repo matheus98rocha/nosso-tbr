@@ -23,7 +23,7 @@ export type ReviewFeedItem = {
   bookImageUrl: string | null;
   bookAuthors: string;
   bookIsSolo: boolean;
-  stars: number;
+  stars: number | null;
   content: string;
   readingStatus: Status;
   createdAt: string;
@@ -64,7 +64,7 @@ export type ReviewComposerBook = {
 
 export type ReviewMine = {
   id: string;
-  stars: number;
+  stars: number | null;
   content: string;
   readingStatus: Status;
 };
@@ -102,7 +102,7 @@ export type ReviewStatusPresentation = {
 export type UpsertReviewResult = {
   published: boolean;
   reviewId: string | null;
-  stars: number;
+  stars: number | null;
 };
 
 export type ReviewReactionResult = {
