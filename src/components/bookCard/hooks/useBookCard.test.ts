@@ -792,6 +792,37 @@ describe("useBookCard", () => {
         expect(result.current.bookDetailsModal.isOpen).toBe(false);
         expect(result.current.dialogDeleteModal.isOpen).toBe(true);
       });
+
+      it("não abre a resenha de um livro que ainda está em leitura", () => {
+        resetReviewComposerStore();
+        const { result } = renderBookCardHook({
+          ...baseBook,
+          status: "reading",
+        });
+
+        expect(result.current.showReviewAction).toBe(false);
+      });
+
+      it("esconde a resenha na estante, sem sessão e para quem não participa", () => {
+        expect(
+          renderBookCardHook(
+            { ...baseBook, status: "finished" },
+            { isShelf: true, shelfId: "shelf-1" },
+          ).result.current.showReviewAction,
+        ).toBe(false);
+
+        isLoggedInMock.value = false;
+        expect(
+          renderBookCardHook({ ...baseBook, status: "finished" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+        isLoggedInMock.value = true;
+
+        expect(
+          renderBookCardHook({ ...othersBook, status: "finished" }).result.current
+            .showReviewAction,
+        ).toBe(false);
+      });
     });
   });
 });

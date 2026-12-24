@@ -446,6 +446,85 @@ describe("useReviewComposerForm", () => {
     });
   });
 
+  it("usa o status ao vivo e não apaga a resenha se a leitura deixou de estar finalizada", async () => {
+    getMineByBookId.mockResolvedValue({
+      review: aliceReview,
+      ratingStars: 5,
+      bookStatus: "reading",
+    });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "finish",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: null,
+        imageUrl: null,
+        status: "finished",
+        isSolo: true,
+      },
+    });
+
+    const { result } = renderForm();
+
+    await waitFor(() => {
+      expect(result.current.book?.status).toBe("reading");
+    });
+    expect(result.current.content).toBe("Texto privado da Alice");
+
+    act(() => {
+      result.current.setContent("   ");
+    });
+    expect(result.current.submission).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      ok: false,
+    });
+
+    act(() => {
+      result.current.submit();
+    });
+    expect(deleteReview).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("não apaga a resenha ao limpar o texto se o livro não está finalizado", async () => {
+    getMineByBookId.mockResolvedValue({
+      review: aliceReview,
+      ratingStars: 5,
+      bookStatus: "reading",
+    });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: null,
+        imageUrl: null,
+        status: "reading",
+        isSolo: true,
+      },
+    });
+
+    const { result } = renderForm();
+
+    await waitFor(() => {
+      expect(result.current.content).toBe("Texto privado da Alice");
+    });
+
+    act(() => {
+      result.current.setContent("   ");
+    });
+    expect(result.current.submission.ok).toBe(false);
+
+    act(() => {
+      result.current.submit();
+    });
+    expect(deleteReview).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it("publica a resenha sem estrelas e não salva só a avaliação se o livro foi abandonado", async () => {
     getMineByBookId.mockResolvedValue({
       review: null,

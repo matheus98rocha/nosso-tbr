@@ -107,12 +107,37 @@ describe("resenhas", () => {
     ).toBe(false);
     expect(
       canSubmitReview({
+        mode: "compose",
+        stars: 4,
+        content: "   ",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      starsAvailable: false,
+      ok: false,
+    });
+    expect(
+      canSubmitReview({
         mode: "finish",
         stars: 5,
         content: "",
         bookStatus: "reading",
       }).ok,
     ).toBe(false);
+    expect(
+      canSubmitReview({
+        mode: "finish",
+        stars: 5,
+        content: "Ainda no meio",
+        bookStatus: "reading",
+      }),
+    ).toMatchObject({
+      publishesReview: false,
+      savesRatingOnly: false,
+      ok: false,
+    });
   });
 
   it("libera resenha e estrelas só em finalizado ou abandonado", () => {
