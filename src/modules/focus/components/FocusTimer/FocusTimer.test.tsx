@@ -194,6 +194,8 @@ describe("FocusTimer", () => {
     render(<FocusTimer {...makeProps({ status: "finished", progress: 100 })} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Seu tempo acabou");
-    expect(screen.getByRole("button", { name: "Começar de novo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Começar de novo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reiniciar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cronômetro livre" })).toBeDisabled();
   });
 });

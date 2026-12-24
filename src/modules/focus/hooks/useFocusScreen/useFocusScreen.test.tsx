@@ -576,4 +576,67 @@ describe("useFocusScreen", () => {
     );
     expect(remounted.result.current.suggestedPage).toBe(4);
   });
+
+  it("não deixa reinício, modo ou livro apagarem a sessão finalizada antes do resumo", async () => {
+    const otherBook = { ...book, id: "book-2", title: "Duna" };
+    mockGetAll.mockResolvedValue({ data: [book, otherBook], total: 2 });
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.books).toHaveLength(2));
+
+    act(() => {
+      result.current.onBookChange("book-1");
+    });
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.status).toBe("finished");
+    expect(result.current.summary?.book?.id).toBe("book-1");
+
+    act(() => {
+      result.current.onStart();
+    });
+    act(() => {
+      result.current.onReset();
+    });
+    act(() => {
+      result.current.onModeChange("stopwatch");
+    });
+    act(() => {
+      result.current.onBookChange("book-2");
+    });
+
+    expect(result.current.status).toBe("finished");
+    expect(result.current.mode).toBe("timer");
+    expect(result.current.book?.id).toBe("book-1");
+    expect(result.current.summary?.book?.id).toBe("book-1");
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("nosso-tbr:focus:active:user-1") ?? "null",
+    ) as {
+      status: string;
+      mode: string;
+      selectedBookId: string | null;
+      accumulatedSeconds: number;
+    } | null;
+
+    expect(stored).toMatchObject({
+      status: "finished",
+      mode: "timer",
+      selectedBookId: "book-1",
+      accumulatedSeconds: 90,
+    });
+  });
 });
