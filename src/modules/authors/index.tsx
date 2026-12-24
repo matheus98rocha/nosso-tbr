@@ -130,7 +130,18 @@ export default function AuthorsScreen() {
 
   const handleSortingChange = useCallback<OnChangeFn<SortingState>>(
     (updater) => {
-      setSorting(updater);
+      setSorting((current) => {
+        const next = typeof updater === "function" ? updater(current) : updater;
+        const first = next[0];
+        if (
+          first?.id === "name" ||
+          first?.id === "totalBooks" ||
+          first?.id === "createdAt"
+        ) {
+          return [{ id: first.id, desc: first.desc }];
+        }
+        return current;
+      });
       setCurrentPage(0);
     },
     [],

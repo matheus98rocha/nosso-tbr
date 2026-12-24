@@ -52,6 +52,8 @@ export function DataTable({
     },
     onSortingChange,
     manualSorting: true,
+    enableMultiSort: false,
+    enableSortingRemoval: false,
     getCoreRowModel: getCoreRowModel(),
   });
 
