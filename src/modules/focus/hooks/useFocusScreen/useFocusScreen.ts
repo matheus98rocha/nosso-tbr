@@ -47,7 +47,7 @@ export function useFocusScreen(): FocusScreenViewModel {
   const [targetPageInput, setTargetPageInput] = useState("");
   const [targetPage, setTargetPage] = useState<number | null>(null);
   const [pageRangeError, setPageRangeError] = useState<string | null>(null);
-  const hydratedRef = useRef(false);
+  const hydratedUserIdRef = useRef<string | null>(null);
   const skipPersistRef = useRef(true);
   const pendingSummaryRef = useRef<FocusActiveSession | null>(null);
   const timerRef = useRef<ReturnType<typeof useFocusTimer> | null>(null);
@@ -119,11 +119,39 @@ export function useFocusScreen(): FocusScreenViewModel {
   timerRef.current = timer;
 
   useEffect(() => {
-    if (!isReady || hydratedRef.current) return;
+    if (!userId) {
+      hydratedUserIdRef.current = null;
+      skipPersistRef.current = true;
+      pendingSummaryRef.current = null;
+      setSelectedBookId(null);
+      setGoalPages(null);
+      setGoalInput("");
+      setCurrentPageInput("");
+      setTargetPageInput("");
+      setTargetPage(null);
+      setPageRangeError(null);
+      setInputError(null);
+      resetTimer();
+      return;
+    }
 
-    hydratedRef.current = true;
+    if (!isReady || hydratedUserIdRef.current === userId) return;
 
-    if (!active) return;
+    hydratedUserIdRef.current = userId;
+    skipPersistRef.current = true;
+
+    if (!active) {
+      setSelectedBookId(null);
+      setGoalPages(null);
+      setGoalInput("");
+      setCurrentPageInput("");
+      setTargetPageInput("");
+      setTargetPage(null);
+      setPageRangeError(null);
+      setInputError(null);
+      resetTimer();
+      return;
+    }
 
     setSoundMuted(active.muted);
     setSelectedBookId(active.selectedBookId);
@@ -139,7 +167,7 @@ export function useFocusScreen(): FocusScreenViewModel {
     if (active.status === "finished") {
       pendingSummaryRef.current = active;
     }
-  }, [isReady, active, pages, setSoundMuted, restoreTimer]);
+  }, [userId, isReady, active, pages, setSoundMuted, restoreTimer, resetTimer]);
 
   useEffect(() => {
     const pending = pendingSummaryRef.current;
@@ -164,7 +192,7 @@ export function useFocusScreen(): FocusScreenViewModel {
   }, [books, booksLoading, estimates.speed, openSummary]);
 
   useEffect(() => {
-    if (!userId || !isReady || !hydratedRef.current) return;
+    if (!userId || !isReady || hydratedUserIdRef.current !== userId) return;
 
     if (skipPersistRef.current) {
       skipPersistRef.current = false;
