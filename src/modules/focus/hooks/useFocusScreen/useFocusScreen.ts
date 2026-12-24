@@ -103,8 +103,22 @@ export function useFocusScreen(): FocusScreenViewModel {
 
   const handleTimerFinish = useCallback(() => {
     playSound();
-    buildSummaryRef.current();
-  }, [playSound]);
+    const current = timerRef.current;
+    pendingSummaryRef.current = {
+      mode: current?.mode ?? "timer",
+      status: "finished",
+      startedAt: current?.startedAt ?? null,
+      endsAt: current?.endsAt ?? null,
+      accumulatedSeconds: current?.accumulatedSeconds ?? 0,
+      durationSeconds:
+        current?.durationSeconds ?? FOCUS_MIN_VALID_SESSION_SECONDS,
+      selectedBookId,
+      goalPages,
+      targetPage,
+      muted,
+      updatedAt: new Date().toISOString(),
+    };
+  }, [goalPages, muted, playSound, selectedBookId, targetPage]);
 
   const timer = useFocusTimer({ onFinish: handleTimerFinish });
   const {
@@ -189,7 +203,7 @@ export function useFocusScreen(): FocusScreenViewModel {
       ),
     });
     pendingSummaryRef.current = null;
-  }, [books, booksLoading, estimates.speed, openSummary]);
+  }, [books, booksLoading, estimates.speed, openSummary, timer.status]);
 
   useEffect(() => {
     if (!userId || !isReady || hydratedUserIdRef.current !== userId) return;
