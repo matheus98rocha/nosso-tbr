@@ -228,8 +228,8 @@ Abaixo um mapa das principais telas e domínios da aplicação. Sempre que uma n
 - Dashboard com **métricas agregadas de leitura por leitor**:
   - Total de livros.
   - Total de páginas lidas.
-  - Gênero mais lido (usando `getGenderLabel`).
-  - Autor mais lido.
+  - Gênero mais lido (usando `getGenderLabel`), pelo volume de páginas dos livros concluídos.
+  - Autor mais lido, pelo volume de páginas dos livros concluídos.
 - Visualizações:
   - **Gráfico de barras** (`BarChart`) – livros por ano.
   - **Gráfico de pizza** (`PieChart`) – colaboração/leitura entre leitores.

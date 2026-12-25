@@ -91,6 +91,9 @@ describe("StatsClient", () => {
     expect(screen.getByText("900")).toBeInTheDocument();
     expect(screen.queryByLabelText("Leitor")).not.toBeInTheDocument();
     expect(screen.getByTestId("reading-ranking-section")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Autor e gênero mais lidos consideram os livros que você concluiu e o número de páginas de cada um. É o autor e o gênero que você realmente mais leu.",
+    );
   });
 
   it("loads charts through dynamic import wrapper", () => {

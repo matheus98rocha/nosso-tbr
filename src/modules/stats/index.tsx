@@ -111,6 +111,15 @@ export const StatsClient = memo(function StatsClient({
         />
       </section>
 
+      <p
+        className="text-sm leading-relaxed text-muted-foreground"
+        role="note"
+      >
+        Autor e gênero mais lidos consideram os livros que você concluiu e o
+        número de páginas de cada um. É o autor e o gênero que você realmente
+        mais leu.
+      </p>
+
       <StatsCharts
         yearlyStats={yearlyStats}
         collaborators={collaborators}
