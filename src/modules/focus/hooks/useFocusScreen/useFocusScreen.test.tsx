@@ -363,6 +363,45 @@ describe("useFocusScreen", () => {
     expect(result.current.summary?.goalPages).toBe(10);
   });
 
+  it("não abre o resumo em modo livre quando o livro sai da lista e a busca pelo id falha", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          throw new Error("selected book failed");
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("finished"));
+    await waitFor(() => expect(result.current.booksError).toBe(true));
+
+    expect(result.current.summary).toBeNull();
+    expect(result.current.book).toBeNull();
+  });
+
   it("busca o livro da sessão quando ele não vem na primeira página", async () => {
     mockGetAll.mockImplementation(
       async (params?: { bookId?: string }) => {

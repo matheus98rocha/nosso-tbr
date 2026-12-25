@@ -139,6 +139,26 @@ describe("useFocusBooks", () => {
     });
   });
 
+  it("expõe o erro quando o livro da sessão não vem na lista e a busca pelo id falha", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          throw new Error("selected book failed");
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.books).toEqual([]);
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it("mantém o livro da sessão quando a lista de leitura falha", async () => {
     mockGetAll.mockImplementation(
       async (params?: { bookId?: string }) => {

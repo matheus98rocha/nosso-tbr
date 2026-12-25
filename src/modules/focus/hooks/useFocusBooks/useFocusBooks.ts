@@ -124,8 +124,15 @@ export function useFocusBooks(
   }, [listedBooks, selectedBook]);
 
   const isLoading =
-    query.isLoading || (shouldFetchSelectedBook && selectedQuery.isLoading);
-  const isError = query.isError && !(selectedBookId && selectedBook);
+    query.isLoading ||
+    (shouldFetchSelectedBook &&
+      (selectedQuery.isLoading || selectedQuery.isFetching));
+  const selectedLookupFailed = Boolean(
+    shouldFetchSelectedBook && selectedQuery.isError && !selectedBook,
+  );
+  const isError =
+    selectedLookupFailed ||
+    (query.isError && !(selectedBookId && selectedBook));
 
   return {
     books,
