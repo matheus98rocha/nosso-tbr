@@ -225,6 +225,26 @@ describe("/api/authors/[id]", () => {
   });
 
   describe("RN47 — DELETE bloqueado se referenciado", () => {
+    it("retorna 401 sem sessão e não chama a exclusão", async () => {
+      const client: Client = {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: null },
+            error: null,
+          }),
+        },
+        from: vi.fn(),
+        rpc: vi.fn(),
+      };
+      const route = await loadRoute(client);
+      const res = await route.DELETE(new Request("http://localhost"), {
+        params: Promise.resolve({ id: "auth-1" }),
+      });
+      expect(res.status).toBe(401);
+      expect(client.rpc).not.toHaveBeenCalled();
+      expect(client.from).not.toHaveBeenCalled();
+    });
+
     it("retorna 403 para common_user", async () => {
       const client: Client = {
         auth: authLogged("u1"),
@@ -285,6 +305,48 @@ describe("/api/authors/[id]", () => {
       expect(client.rpc).toHaveBeenCalledWith("delete_unused_author", {
         p_author_id: "auth-9",
       });
+    });
+
+    it("retorna 403 quando a exclusão devolve nulo", async () => {
+      const client: Client = {
+        auth: authLogged("u1"),
+        from: vi.fn((table: string) => {
+          if (table === "users") return usersTier("admin");
+          throw new Error(`unexpected ${table}`);
+        }),
+        rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      };
+      const route = await loadRoute(client);
+      const res = await route.DELETE(new Request("http://localhost"), {
+        params: Promise.resolve({ id: "auth-1" }),
+      });
+      expect(res.status).toBe(403);
+      await expect(res.json()).resolves.toEqual({
+        error: "Autor ainda referenciado por livros.",
+      });
+    });
+
+    it("retorna 500 quando a exclusão falha e não trata como sucesso", async () => {
+      const client: Client = {
+        auth: authLogged("u1"),
+        from: vi.fn((table: string) => {
+          if (table === "users") return usersTier("admin");
+          throw new Error(`unexpected ${table}`);
+        }),
+        rpc: vi.fn().mockResolvedValue({
+          data: true,
+          error: { message: "delete failed" },
+        }),
+      };
+      const route = await loadRoute(client);
+      const res = await route.DELETE(new Request("http://localhost"), {
+        params: Promise.resolve({ id: "auth-1" }),
+      });
+      expect(res.status).toBe(500);
+      await expect(res.json()).resolves.toEqual({ error: "delete failed" });
+      expect(client.from).not.toHaveBeenCalledWith("authors");
+      expect(client.from).not.toHaveBeenCalledWith("books");
+      expect(client.from).not.toHaveBeenCalledWith("book_authors");
     });
   });
 });

@@ -21,4 +21,32 @@ describe("buildPersonalRanking", () => {
       "longo",
     ]);
   });
+
+  it("desempata páginas iguais por livros e depois pelo nome", () => {
+    const tied = [
+      { id: "zeta", label: "Zélia", booksRead: 2, totalPages: 400 },
+      { id: "alpha", label: "Ágata", booksRead: 2, totalPages: 400 },
+      { id: "mais", label: "Mais livros", booksRead: 3, totalPages: 400 },
+    ];
+
+    expect(buildPersonalRanking(tied, "pages").map((row) => row.id)).toEqual([
+      "mais",
+      "alpha",
+      "zeta",
+    ]);
+  });
+
+  it("desempata livros iguais por páginas e depois pelo nome", () => {
+    const tied = [
+      { id: "zeta", label: "Zélia", booksRead: 4, totalPages: 200 },
+      { id: "alpha", label: "Ágata", booksRead: 4, totalPages: 200 },
+      { id: "mais", label: "Mais páginas", booksRead: 4, totalPages: 800 },
+    ];
+
+    expect(buildPersonalRanking(tied, "books").map((row) => row.id)).toEqual([
+      "mais",
+      "alpha",
+      "zeta",
+    ]);
+  });
 });

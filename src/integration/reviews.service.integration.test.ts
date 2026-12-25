@@ -2,26 +2,38 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
 const from = vi.fn();
+const getUser = vi.fn();
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     rpc,
     from,
     auth: {
-      getUser: vi.fn().mockResolvedValue({
-        data: { user: { id: "user-1" } },
-        error: null,
-      }),
+      getUser,
     },
   }),
 }));
 
 import { ReviewsService } from "@/modules/reviews/services";
 
+function mineRowQuery(result: { data: unknown; error: { message: string } | null }) {
+  const chain = {
+    select: vi.fn(() => chain),
+    eq: vi.fn(() => chain),
+    maybeSingle: vi.fn().mockResolvedValue(result),
+  };
+  return chain;
+}
+
 describe("ReviewsService", () => {
   beforeEach(() => {
     rpc.mockReset();
     from.mockReset();
+    getUser.mockReset();
+    getUser.mockResolvedValue({
+      data: { user: { id: "user-1" } },
+      error: null,
+    });
   });
 
   it("pede a página seguinte pelo cursor e marca a resenha editada", async () => {
@@ -200,5 +212,110 @@ describe("ReviewsService", () => {
         createdAt: "2026-12-03T10:00:00.000Z",
       }),
     ).rejects.toThrow("mark failed");
+  });
+
+  it("exige sessão para carregar a resenha salva", async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    await expect(new ReviewsService().getMineByBookId("book-1")).rejects.toThrow(
+      "Sessão obrigatória para carregar a resenha.",
+    );
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("carrega a resenha, a avaliação e o status do livro", async () => {
+    from.mockImplementation((table: string) => {
+      if (table === "book_reviews") {
+        return mineRowQuery({
+          data: {
+            id: "review-1",
+            stars: 4,
+            content: "Texto salvo",
+            reading_status: "finished",
+          },
+          error: null,
+        });
+      }
+      if (table === "book_reading_ratings") {
+        return mineRowQuery({ data: { stars: 4 }, error: null });
+      }
+      if (table === "books") {
+        return mineRowQuery({ data: { status: "finished" }, error: null });
+      }
+      throw new Error(`unexpected ${table}`);
+    });
+
+    await expect(new ReviewsService().getMineByBookId("book-1")).resolves.toEqual({
+      review: {
+        id: "review-1",
+        stars: 4,
+        content: "Texto salvo",
+        readingStatus: "finished",
+      },
+      ratingStars: 4,
+      bookStatus: "finished",
+    });
+  });
+
+  it("falha a carga quando a resenha, a avaliação ou o livro não podem ser lidos", async () => {
+    from.mockImplementation((table: string) => {
+      if (table === "book_reviews") {
+        return mineRowQuery({
+          data: null,
+          error: { message: "review failed" },
+        });
+      }
+      if (table === "book_reading_ratings") {
+        return mineRowQuery({ data: { stars: 5 }, error: null });
+      }
+      if (table === "books") {
+        return mineRowQuery({ data: { status: "finished" }, error: null });
+      }
+      throw new Error(`unexpected ${table}`);
+    });
+
+    await expect(new ReviewsService().getMineByBookId("book-1")).rejects.toThrow(
+      "review failed",
+    );
+
+    from.mockImplementation((table: string) => {
+      if (table === "book_reviews") {
+        return mineRowQuery({ data: null, error: null });
+      }
+      if (table === "book_reading_ratings") {
+        return mineRowQuery({
+          data: null,
+          error: { message: "rating failed" },
+        });
+      }
+      if (table === "books") {
+        return mineRowQuery({ data: { status: "finished" }, error: null });
+      }
+      throw new Error(`unexpected ${table}`);
+    });
+
+    await expect(new ReviewsService().getMineByBookId("book-1")).rejects.toThrow(
+      "rating failed",
+    );
+
+    from.mockImplementation((table: string) => {
+      if (table === "book_reviews") {
+        return mineRowQuery({ data: null, error: null });
+      }
+      if (table === "book_reading_ratings") {
+        return mineRowQuery({ data: null, error: null });
+      }
+      if (table === "books") {
+        return mineRowQuery({
+          data: null,
+          error: { message: "book failed" },
+        });
+      }
+      throw new Error(`unexpected ${table}`);
+    });
+
+    await expect(new ReviewsService().getMineByBookId("book-1")).rejects.toThrow(
+      "book failed",
+    );
   });
 });
