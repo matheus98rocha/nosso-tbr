@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -157,6 +157,79 @@ describe("useFocusBooks", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.books).toEqual([]);
     expect(result.current.isLoading).toBe(false);
+  });
+
+  it("mantém o carregamento enquanto a busca do livro da sessão não termina", async () => {
+    let resolveSelected: (value: { data: typeof book[]; total: number }) => void =
+      () => undefined;
+
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return new Promise<{ data: typeof book[]; total: number }>((resolve) => {
+            resolveSelected = resolve;
+          });
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() =>
+      expect(mockGetAll).toHaveBeenCalledWith(
+        expect.objectContaining({ bookId: "book-1" }),
+      ),
+    );
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isError).toBe(false);
+    expect(result.current.books).toEqual([]);
+
+    await act(async () => {
+      resolveSelected({ data: [book], total: 1 });
+    });
+
+    await waitFor(() => expect(result.current.books[0]?.id).toBe("book-1"));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.isError).toBe(false);
+  });
+
+  it("não marca erro quando a busca pelo id confirma que o livro não existe", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [], total: 0 };
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.books).toEqual([]);
+  });
+
+  it("não busca o livro da sessão quando ele já está na lista", async () => {
+    const { result } = renderHook(() => useFocusBooks({}, "book-1"), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(result.current.books[0]?.id).toBe("book-1"));
+
+    expect(mockGetAll).toHaveBeenCalledTimes(1);
+    expect(mockGetAll).not.toHaveBeenCalledWith(
+      expect.objectContaining({ bookId: "book-1" }),
+    );
+    expect(result.current.isError).toBe(false);
   });
 
   it("mantém o livro da sessão quando a lista de leitura falha", async () => {
