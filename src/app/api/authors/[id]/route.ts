@@ -50,29 +50,16 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   const auth = await requireAdmin(supabase);
   if (auth.errorResponse) return auth.errorResponse;
 
-  const { data: bookRef, error: bErr } = await supabase
-    .from("books")
-    .select("id")
-    .eq("author_id", id)
-    .limit(1)
-    .maybeSingle();
+  const { data: hasReferences, error: refErr } = await supabase.rpc(
+    "author_has_book_references",
+    { p_author_id: id },
+  );
 
-  if (bErr) {
-    return NextResponse.json({ error: bErr.message }, { status: 500 });
+  if (refErr) {
+    return NextResponse.json({ error: refErr.message }, { status: 500 });
   }
 
-  const { data: baRef, error: baErr } = await supabase
-    .from("book_authors")
-    .select("author_id")
-    .eq("author_id", id)
-    .limit(1)
-    .maybeSingle();
-
-  if (baErr) {
-    return NextResponse.json({ error: baErr.message }, { status: 500 });
-  }
-
-  if (bookRef || baRef) {
+  if (hasReferences) {
     return NextResponse.json(
       { error: "Autor ainda referenciado por livros." },
       { status: 403 },
