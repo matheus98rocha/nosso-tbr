@@ -16,8 +16,11 @@ describe("authors admin rls migration", () => {
     expect(sql).toContain("CREATE POLICY authors_update_admin");
     expect(sql).toContain("CREATE POLICY authors_delete_admin");
     expect(sql).toContain("u.tier = 'admin'::public.user_tier");
+    expect(sql).toContain(
+      "CREATE OR REPLACE FUNCTION public.author_has_book_references",
+    );
+    expect(sql).toContain("SECURITY DEFINER");
+    expect(sql).toContain("NOT public.author_has_book_references(authors.id)");
     expect(sql).not.toContain("USING (true)");
-    expect(sql).toContain("FROM public.books b");
-    expect(sql).toContain("FROM public.book_authors ba");
   });
 });
