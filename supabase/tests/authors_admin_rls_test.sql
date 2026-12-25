@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(9);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -165,6 +165,19 @@ SELECT is(
   ),
   1,
   'admin cannot delete an author referenced only by a hidden solo book'
+);
+
+SELECT is(
+  pg_temp.authors_as(
+    '00000000-0000-4000-8000-0000000000b2',
+    $sql$
+      SELECT public.author_has_book_references(
+        '00000000-0000-4000-8000-0000000001b3'
+      )
+    $sql$
+  ),
+  '42501',
+  'common user cannot probe hidden author references'
 );
 
 SELECT * FROM finish();

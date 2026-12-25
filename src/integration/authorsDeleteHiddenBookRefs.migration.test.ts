@@ -14,7 +14,10 @@ describe("authors delete hidden book refs migration", () => {
     expect(sql).toContain(
       "CREATE OR REPLACE FUNCTION public.author_has_book_references",
     );
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.delete_unused_author");
     expect(sql).toContain("SECURITY DEFINER");
+    expect(sql).toContain("RAISE EXCEPTION 'Forbidden'");
+    expect(sql).toContain("book_authors_author_id_idx");
     expect(sql).toContain("DROP POLICY IF EXISTS authors_delete_admin");
     expect(sql).toContain("NOT public.author_has_book_references(authors.id)");
     expect(sql).toContain("u.tier = 'admin'::public.user_tier");

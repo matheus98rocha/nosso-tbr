@@ -227,7 +227,7 @@ describe("/api/authors/[id]", () => {
           if (table === "users") return usersTier("admin");
           throw new Error(`unexpected ${table}`);
         }),
-        rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
+        rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
       };
       const route = await loadRoute(client);
       const res = await route.DELETE(new Request("http://localhost"), {
@@ -237,27 +237,20 @@ describe("/api/authors/[id]", () => {
       await expect(res.json()).resolves.toEqual({
         error: "Autor ainda referenciado por livros.",
       });
-      expect(client.rpc).toHaveBeenCalledWith("author_has_book_references", {
+      expect(client.rpc).toHaveBeenCalledWith("delete_unused_author", {
         p_author_id: "auth-1",
       });
       expect(client.from).not.toHaveBeenCalledWith("authors");
     });
 
     it("remove autor quando não há books nem book_authors", async () => {
-      const eqDel = vi.fn().mockResolvedValue({ error: null });
-
       const client: Client = {
         auth: authLogged("u1"),
         from: vi.fn((table: string) => {
           if (table === "users") return usersTier("admin");
-          if (table === "authors") {
-            return {
-              delete: vi.fn(() => ({ eq: eqDel })),
-            };
-          }
           throw new Error(table);
         }),
-        rpc: vi.fn().mockResolvedValue({ data: false, error: null }),
+        rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
       };
 
       const route = await loadRoute(client);
@@ -266,7 +259,9 @@ describe("/api/authors/[id]", () => {
       });
       expect(res.status).toBe(200);
       await expect(res.json()).resolves.toEqual({ ok: true });
-      expect(eqDel).toHaveBeenCalledWith("id", "auth-9");
+      expect(client.rpc).toHaveBeenCalledWith("delete_unused_author", {
+        p_author_id: "auth-9",
+      });
     });
   });
 });

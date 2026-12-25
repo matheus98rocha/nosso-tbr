@@ -766,6 +766,10 @@ export type Database = {
         Args: { p_author_id: string }
         Returns: boolean
       },
+      delete_unused_author: {
+        Args: { p_author_id: string }
+        Returns: boolean
+      },
       count_followers_of: {
         Args: { p_user_id: string }
         Returns: number
