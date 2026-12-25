@@ -190,6 +190,63 @@ describe("useReviewComposerForm", () => {
     expect(deleteReview).not.toHaveBeenCalled();
   });
 
+  it("só publica depois que a nova tentativa carrega a resenha salva", async () => {
+    getMineByBookId
+      .mockRejectedValueOnce(new Error("falha ao carregar"))
+      .mockResolvedValueOnce({
+        review: aliceReview,
+        ratingStars: 5,
+        bookStatus: "finished",
+      });
+    upsert.mockResolvedValue({
+      published: true,
+      reviewId: "review-alice",
+      stars: 5,
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: 0, refetchOnMount: "always" },
+        mutations: { retry: false },
+      },
+    });
+    const { result } = renderHook(() => useReviewComposerForm(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isExistingError).toBe(true);
+    });
+    act(() => {
+      result.current.submit();
+    });
+    expect(upsert).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.retryLoadExisting();
+    });
+
+    await waitFor(() => {
+      expect(result.current.content).toBe("Texto privado da Alice");
+    });
+    expect(result.current.isExistingError).toBe(false);
+    expect(result.current.hasExistingReview).toBe(true);
+
+    act(() => {
+      result.current.submit();
+    });
+
+    await waitFor(() => {
+      expect(upsert).toHaveBeenCalledWith({
+        bookId: "book-1",
+        stars: 5,
+        content: "Texto privado da Alice",
+      });
+    });
+    expect(deleteReview).not.toHaveBeenCalled();
+  });
+
   it("não deixa o cache anterior travar as estrelas de quem acabou de finalizar", async () => {
     getMineByBookId.mockReturnValue(new Promise(() => {}));
     useReviewComposerStore.setState({

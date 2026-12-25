@@ -224,4 +224,47 @@ describe("ReviewComposerDialog", () => {
     expect(screen.getByRole("button", { name: "Publicar resenha" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeEnabled();
   });
+
+  it("libera o compositor depois de recarregar a resenha salva", async () => {
+    getMineByBookId
+      .mockRejectedValueOnce(new Error("falha ao carregar"))
+      .mockResolvedValueOnce({
+        review: {
+          id: "review-1",
+          stars: 4,
+          content: "Texto salvo",
+          readingStatus: "finished",
+        },
+        ratingStars: 4,
+        bookStatus: "finished",
+      });
+    useReviewComposerStore.setState({
+      open: true,
+      mode: "compose",
+      book: {
+        id: "book-1",
+        title: "O Hobbit",
+        author: "Tolkien",
+        imageUrl: null,
+        status: "finished",
+        isSolo: false,
+      },
+    });
+    const user = userEvent.setup();
+    renderDialog();
+
+    expect(
+      await screen.findByText("Não foi possível carregar a sua resenha."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("O que você achou")).toBeEnabled(),
+    );
+    expect(screen.getByLabelText("O que você achou")).toHaveValue("Texto salvo");
+    expect(
+      screen.queryByText("Não foi possível carregar a sua resenha."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar resenha" })).toBeEnabled();
+  });
 });

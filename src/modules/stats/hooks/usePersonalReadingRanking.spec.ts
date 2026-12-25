@@ -1,10 +1,16 @@
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useReadingYears } from "@/hooks/useReadingYears";
 
 import { usePersonalReadingRanking } from "./usePersonalReadingRanking";
+
+const { userState, push } = vi.hoisted(() => ({
+  userState: { user: { id: "reader-1" } as { id: string } | null },
+  push: vi.fn(),
+}));
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: vi.fn(),
@@ -15,13 +21,14 @@ vi.mock("@/hooks/useReadingYears", () => ({
 }));
 
 vi.mock("@/stores/userStore", () => ({
-  useUserStore: (selector: (state: { user: { id: string } }) => unknown) =>
-    selector({ user: { id: "reader-1" } }),
+  useUserStore: (
+    selector: (state: { user: { id: string } | null }) => unknown,
+  ) => selector(userState),
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push,
   }),
 }));
 
@@ -56,6 +63,7 @@ function baseQueryResult(
 describe("usePersonalReadingRanking", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    userState.user = { id: "reader-1" };
     mockUseReadingYears.mockReturnValue({
       data: [2026],
       isLoading: false,
@@ -109,5 +117,48 @@ describe("usePersonalReadingRanking", () => {
 
     expect(result.current.page).toBe(0);
     expect(result.current.selectedYear).toBe(2026);
+  });
+
+  it("não busca o ranking de gênero sem leitor e isola o cache por conta", () => {
+    userState.user = null;
+    renderHook(() => usePersonalReadingRanking("genre"));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: ["statistics", "genre-ranking", "anonymous", "all"],
+        enabled: false,
+      }),
+    );
+
+    userState.user = { id: "reader-2" };
+    renderHook(() => usePersonalReadingRanking("genre"));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: ["statistics", "genre-ranking", "reader-2", "all"],
+        enabled: true,
+      }),
+    );
+  });
+
+  it("manda para o login quando a sessão do ranking expira", async () => {
+    mockUseQuery.mockReturnValue(
+      baseQueryResult({
+        isError: true,
+        error: new Error("Unauthorized"),
+      }),
+    );
+
+    renderHook(() => usePersonalReadingRanking("author"));
+
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/auth");
+    });
+    expect(toast).toHaveBeenCalledWith(
+      "Sessão expirada",
+      expect.objectContaining({
+        description: "Faça login novamente para continuar.",
+      }),
+    );
   });
 });

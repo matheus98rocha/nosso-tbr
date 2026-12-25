@@ -211,4 +211,91 @@ describe("StatsService personal rankings", () => {
     });
     expect(result[0]?.label).toBe("Fantasia");
   });
+
+  it("trata ranking nulo como lista vazia e converte totais em texto", async () => {
+    const supabase = createSupabaseMock({
+      userId: "me",
+      leaderboardRows: [],
+    });
+    supabase.rpc.mockResolvedValueOnce({
+      data: null,
+      error: null,
+    });
+
+    const service = new StatsService(supabase as never);
+    await expect(service.getMyAuthorReadingRanking()).resolves.toEqual([]);
+
+    supabase.rpc.mockResolvedValueOnce({
+      data: [
+        {
+          author_name: "Autor Longo",
+          books_read: "2",
+          total_pages: "2000",
+        },
+      ],
+      error: null,
+    });
+
+    await expect(service.getMyAuthorReadingRanking(2026)).resolves.toEqual([
+      {
+        id: "Autor Longo",
+        label: "Autor Longo",
+        booksRead: 2,
+        totalPages: 2000,
+      },
+    ]);
+  });
+
+  it("mantém o valor bruto quando o gênero não tem rótulo", async () => {
+    const supabase = createSupabaseMock({
+      userId: "me",
+      leaderboardRows: [],
+    });
+    supabase.rpc.mockResolvedValue({
+      data: [
+        {
+          gender: "unknown_genre",
+          books_read: "1",
+          total_pages: "120",
+        },
+      ],
+      error: null,
+    });
+
+    const service = new StatsService(supabase as never);
+    await expect(service.getMyGenreReadingRanking()).resolves.toEqual([
+      {
+        id: "unknown_genre",
+        label: "unknown_genre",
+        booksRead: 1,
+        totalPages: 120,
+      },
+    ]);
+  });
+
+  it("propaga erro das RPCs de ranking pessoal", async () => {
+    const supabase = createSupabaseMock({
+      userId: "me",
+      leaderboardRows: [],
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    supabase.rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "author ranking failed" },
+    });
+
+    const service = new StatsService(supabase as never);
+    await expect(service.getMyAuthorReadingRanking()).rejects.toEqual({
+      message: "author ranking failed",
+    });
+
+    supabase.rpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "genre ranking failed" },
+    });
+    await expect(service.getMyGenreReadingRanking()).rejects.toEqual({
+      message: "genre ranking failed",
+    });
+    consoleError.mockRestore();
+  });
 });
