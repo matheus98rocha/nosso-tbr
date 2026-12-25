@@ -54,10 +54,12 @@ export function useReviewComposerForm() {
     setConfirmDiscard(false);
   }
 
+  const existingQueryEnabled =
+    open && Boolean(book?.id) && Boolean(viewerUserId);
   const existing = useQuery({
     queryKey: reviewQueryKeys.mineByBook(viewerUserId, book?.id ?? "none"),
     queryFn: () => service.getMineByBookId(book?.id ?? ""),
-    enabled: open && Boolean(book?.id) && Boolean(viewerUserId),
+    enabled: existingQueryEnabled,
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -127,6 +129,9 @@ export function useReviewComposerForm() {
       if (!book?.id || currentUserId !== viewerUserId) {
         return Promise.reject(new Error("stale-review-session"));
       }
+      if (existingQueryEnabled && !existing.isSuccess) {
+        return Promise.reject(new Error("review-load-incomplete"));
+      }
       const trimmed = contentState.trimmed;
       const reviewId = shownReviewId.current;
       if (!trimmed && reviewId && reviewId !== removedReviewId.current) {
@@ -154,7 +159,13 @@ export function useReviewComposerForm() {
       closeReviewComposer();
     },
     onError: (error) => {
-      if (error instanceof Error && error.message === "stale-review-session") return;
+      if (
+        error instanceof Error &&
+        (error.message === "stale-review-session" ||
+          error.message === "review-load-incomplete")
+      ) {
+        return;
+      }
       toast.error(
         submission.publishesReview ? REVIEWS_COPY.publishError : REVIEWS_COPY.ratingError,
         { className: "toast-error" },
@@ -175,10 +186,29 @@ export function useReviewComposerForm() {
     closeReviewComposer();
   }, []);
 
+  const retryLoadExisting = useCallback(() => {
+    void existing.refetch();
+  }, [existing]);
+
   const submit = useCallback(() => {
-    if (!book || !viewerUserId || !submission.ok || save.isPending) return;
+    if (
+      !book ||
+      !viewerUserId ||
+      !submission.ok ||
+      save.isPending ||
+      (existingQueryEnabled && !existing.isSuccess)
+    ) {
+      return;
+    }
     save.mutate();
-  }, [book, save, submission.ok, viewerUserId]);
+  }, [
+    book,
+    existing.isSuccess,
+    existingQueryEnabled,
+    save,
+    submission.ok,
+    viewerUserId,
+  ]);
 
   const pickStars = useCallback(
     (next: number) => {
@@ -213,7 +243,10 @@ export function useReviewComposerForm() {
     setContent: updateContent,
     contentState,
     submission,
-    isLoadingExisting: Boolean(book) && existing.isLoading,
+    isLoadingExisting:
+      existingQueryEnabled && !existing.isSuccess && !existing.isError,
+    isExistingError: existingQueryEnabled && existing.isError,
+    retryLoadExisting,
     isSaving: save.isPending,
     confirmDiscard,
     setConfirmDiscard,

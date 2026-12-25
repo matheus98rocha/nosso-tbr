@@ -23,6 +23,7 @@ export const REVIEWS_COPY = {
   findReaders: "Encontrar leitores",
   emptyMine: "Você ainda não escreveu uma resenha.",
   loadError: "Não foi possível carregar as resenhas.",
+  composerLoadError: "Não foi possível carregar a sua resenha.",
   retry: "Tentar novamente",
   loadMore: "Carregar mais",
   loadingMore: "Carregando mais resenhas",

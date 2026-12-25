@@ -77,12 +77,28 @@ export default function ReviewComposerDialog() {
                 {REVIEWS_COPY.privateBook}
               </p>
             ) : null}
+            {form.isExistingError ? (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  {REVIEWS_COPY.composerLoadError}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={form.retryLoadExisting}
+                >
+                  {REVIEWS_COPY.retry}
+                </Button>
+              </div>
+            ) : null}
             {form.starsAvailable ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium">{REVIEWS_COPY.starsLabel}</p>
                 <ReadingRatingStarsRow
                   displayValue={form.stars}
-                  disabled={form.isSaving || form.isLoadingExisting}
+                  disabled={
+                    form.isSaving || form.isLoadingExisting || form.isExistingError
+                  }
                   ariaOwnsSuffix={form.book.id}
                   onPick={form.setStars}
                   onClear={form.clearStars}
@@ -98,7 +114,9 @@ export default function ReviewComposerDialog() {
                 value={form.content}
                 maxLength={500}
                 rows={6}
-                disabled={form.isSaving || form.isLoadingExisting}
+                disabled={
+                  form.isSaving || form.isLoadingExisting || form.isExistingError
+                }
                 aria-describedby="review-content-count"
                 onChange={(event) => form.setContent(event.target.value)}
                 onKeyDown={(event) => {
@@ -156,7 +174,13 @@ export default function ReviewComposerDialog() {
               <Button
                 type="button"
                 onClick={form.submit}
-                disabled={!form.book || !form.submission.ok || form.isSaving || form.isLoadingExisting}
+                disabled={
+                  !form.book ||
+                  !form.submission.ok ||
+                  form.isSaving ||
+                  form.isLoadingExisting ||
+                  form.isExistingError
+                }
               >
                 {form.isSaving ? <Loader2 className="size-4 animate-spin" /> : null}
                 {actionLabel}
