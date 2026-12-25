@@ -101,7 +101,11 @@ describe("useReviewComposerForm", () => {
   });
 
   it("não publica o texto do leitor anterior quando a conta muda", async () => {
-    let resolveBob: (value: { review: null; ratingStars: null }) => void = () => {};
+    let resolveBob: (value: {
+      review: null;
+      ratingStars: null;
+      bookStatus: "finished";
+    }) => void = () => {};
     getMineByBookId.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -130,6 +134,19 @@ describe("useReviewComposerForm", () => {
     act(() => {
       result.current.submit();
     });
+    expect(upsert).not.toHaveBeenCalled();
+
+    resolveBob({ review: null, ratingStars: null, bookStatus: "finished" });
+
+    await waitFor(() => {
+      expect(result.current.isLoadingExisting).toBe(false);
+    });
+    act(() => {
+      result.current.setStars(4);
+    });
+    act(() => {
+      result.current.submit();
+    });
 
     await waitFor(() => {
       expect(upsert).toHaveBeenCalledWith({
@@ -139,8 +156,38 @@ describe("useReviewComposerForm", () => {
       });
     });
     expect(deleteReview).not.toHaveBeenCalled();
+  });
 
-    resolveBob({ review: null, ratingStars: null });
+  it("não sobrescreve a resenha quando a busca da resenha salva falha", async () => {
+    getMineByBookId.mockRejectedValue(new Error("falha ao carregar"));
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: 0, refetchOnMount: "always" },
+        mutations: { retry: false },
+      },
+    });
+    const { result } = renderHook(() => useReviewComposerForm(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isExistingError).toBe(true);
+    });
+    expect(result.current.content).toBe("");
+    expect(result.current.hasExistingReview).toBe(false);
+
+    act(() => {
+      result.current.setContent("Texto novo que apagaria a resenha");
+      result.current.setStars(3);
+    });
+    act(() => {
+      result.current.submit();
+    });
+
+    expect(upsert).not.toHaveBeenCalled();
+    expect(deleteReview).not.toHaveBeenCalled();
   });
 
   it("não deixa o cache anterior travar as estrelas de quem acabou de finalizar", async () => {

@@ -128,7 +128,9 @@ export class ReviewsService {
     const {
       data: { user },
     } = await this.supabase.auth.getUser();
-    if (!user) return { review: null, ratingStars: null, bookStatus: null };
+    if (!user) {
+      throw new Error("Sessão obrigatória para carregar a resenha.");
+    }
 
     const [reviewResult, ratingResult, bookResult] = await Promise.all([
       this.supabase
