@@ -230,6 +230,7 @@ Abaixo um mapa das principais telas e domínios da aplicação. Sempre que uma n
   - Total de páginas lidas.
   - Gênero mais lido (usando `getGenderLabel`), pelo volume de páginas dos livros concluídos.
   - Autor mais lido, pelo volume de páginas dos livros concluídos.
+  - Ranking de autores e ranking de gêneros do leitor logado, abaixo do ranking de leitura, com até 5 itens por página.
 - Visualizações:
   - **Gráfico de barras** (`BarChart`) – livros por ano.
   - **Gráfico de pizza** (`PieChart`) – colaboração/leitura entre leitores.

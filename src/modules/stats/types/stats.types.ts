@@ -51,6 +51,31 @@ export interface ReadingLeaderboardEntryDomain {
   rank: number;
 }
 
+export type PersonalReadingRankingKind = "author" | "genre";
+
+export type AuthorReadingRankingPersistence = {
+  author_name: string;
+  books_read: number;
+  total_pages: number;
+};
+
+export type GenreReadingRankingPersistence = {
+  gender: string;
+  books_read: number;
+  total_pages: number;
+};
+
+export type PersonalReadingRankingBase = {
+  id: string;
+  label: string;
+  booksRead: number;
+  totalPages: number;
+};
+
+export interface PersonalReadingRankingEntry extends PersonalReadingRankingBase {
+  rank: number;
+}
+
 export type EstatisticaAnual = {
   year: number;
   totalBooks: number;

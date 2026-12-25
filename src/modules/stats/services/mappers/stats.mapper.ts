@@ -1,6 +1,11 @@
+import { getGenderLabel } from "@/constants/genders";
+
 import {
+  AuthorReadingRankingPersistence,
   CollaborationStatsDomain,
   CollaborationStatsPersistence,
+  GenreReadingRankingPersistence,
+  PersonalReadingRankingBase,
   ReadingLeaderboardEntryDomain,
   ReadingLeaderboardPersistence,
   StatsDomain,
@@ -47,6 +52,28 @@ export class StatsMapper {
     return {
       readerId: p.reader_id,
       displayName: p.display_name,
+      booksRead: Number(p.books_read),
+      totalPages: Number(p.total_pages),
+    };
+  }
+
+  static toAuthorRankingBase(
+    p: AuthorReadingRankingPersistence,
+  ): PersonalReadingRankingBase {
+    return {
+      id: p.author_name,
+      label: p.author_name,
+      booksRead: Number(p.books_read),
+      totalPages: Number(p.total_pages),
+    };
+  }
+
+  static toGenreRankingBase(
+    p: GenreReadingRankingPersistence,
+  ): PersonalReadingRankingBase {
+    return {
+      id: p.gender,
+      label: String(getGenderLabel(p.gender) ?? p.gender),
       booksRead: Number(p.books_read),
       totalPages: Number(p.total_pages),
     };

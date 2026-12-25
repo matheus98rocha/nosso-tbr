@@ -894,6 +894,22 @@ export type Database = {
           year: number
         }[]
       }
+      get_my_author_reading_ranking: {
+        Args: { year_input?: number }
+        Returns: {
+          author_name: string
+          books_read: number
+          total_pages: number
+        }[]
+      }
+      get_my_genre_reading_ranking: {
+        Args: { year_input?: number }
+        Returns: {
+          books_read: number
+          gender: string
+          total_pages: number
+        }[]
+      }
       import_reader_books: {
         Args: { p_rows: Json }
         Returns: Json
