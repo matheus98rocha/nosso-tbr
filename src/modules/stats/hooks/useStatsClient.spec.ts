@@ -57,4 +57,43 @@ describe("useStatsClient", () => {
     expect(filled.current.hasYearlyChartData).toBe(true);
     expect(filled.current.hasCollaborationChartData).toBe(true);
   });
+
+  it("uses the first yearly row for the most-read author and genre", () => {
+    const { result } = renderHook(() =>
+      useStatsClient({
+        yearlyStats: [
+          {
+            year: 2026,
+            totalBooks: 2,
+            totalPages: 2000,
+            mostReadGenre: "fantasy",
+            mostReadAuthor: "Autor Longo",
+          },
+          {
+            year: 2025,
+            totalBooks: 10,
+            totalPages: 1000,
+            mostReadGenre: "romance",
+            mostReadAuthor: "Autor Curto",
+          },
+        ],
+        collaborators: [],
+      }),
+    );
+
+    expect(result.current.primaryYearMostReadAuthor).toBe("Autor Longo");
+    expect(result.current.primaryYearMostReadGenre).toBe("fantasy");
+  });
+
+  it("falls back to N/A when there are no yearly stats", () => {
+    const { result } = renderHook(() =>
+      useStatsClient({
+        yearlyStats: [],
+        collaborators: [],
+      }),
+    );
+
+    expect(result.current.primaryYearMostReadAuthor).toBe("N/A");
+    expect(result.current.primaryYearMostReadGenre).toBe("N/A");
+  });
 });

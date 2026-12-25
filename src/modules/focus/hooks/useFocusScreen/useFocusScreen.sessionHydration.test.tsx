@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -69,6 +69,12 @@ const reader = {
   providers: ["email"],
 } as User;
 
+const otherReader = {
+  ...reader,
+  id: "user-2",
+  email: "user-2@example.com",
+} as User;
+
 const book = {
   id: "book-1",
   title: "O nome do vento",
@@ -88,6 +94,15 @@ const book = {
   is_reread: false,
 };
 
+const otherBook = {
+  ...book,
+  id: "book-2",
+  title: "O temor do sábio",
+  readerIds: ["user-2"],
+  chosen_by: "user-2",
+  user_id: "user-2",
+};
+
 const persistedActive = {
   mode: "timer",
   status: "paused",
@@ -100,6 +115,14 @@ const persistedActive = {
   targetPage: null,
   muted: true,
   updatedAt: "2026-01-01T12:01:00.000Z",
+};
+
+const otherPersistedActive = {
+  ...persistedActive,
+  accumulatedSeconds: 90,
+  selectedBookId: "book-2",
+  goalPages: 7,
+  muted: false,
 };
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -116,6 +139,12 @@ function wrapper({ children }: { children: ReactNode }) {
   );
 }
 
+function readActive(userId: string) {
+  return JSON.parse(
+    window.localStorage.getItem(`nosso-tbr:focus:active:${userId}`) ?? "null",
+  ) as typeof persistedActive | null;
+}
+
 describe("useFocusScreen session hydration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -126,7 +155,15 @@ describe("useFocusScreen session hydration", () => {
       welcomeTutorialSeenAt: null,
       sessionReady: false,
     });
-    mockGetAll.mockResolvedValue({ data: [book], total: 1 });
+    mockGetAll.mockImplementation(
+      async (args: { relationshipUserValues?: string[] }) => {
+        if (args.relationshipUserValues?.[0] === "user-2") {
+          return { data: [otherBook], total: 1 };
+        }
+
+        return { data: [book], total: 1 };
+      },
+    );
     mockEdit.mockResolvedValue(undefined);
     window.localStorage.setItem(
       "nosso-tbr:focus:active:user-1",
@@ -148,17 +185,158 @@ describe("useFocusScreen session hydration", () => {
     expect(result.current.goalPages).toBe(10);
     expect(result.current.muted).toBe(true);
     expect(result.current.status).toBe("paused");
-
-    const stored = JSON.parse(
-      window.localStorage.getItem("nosso-tbr:focus:active:user-1") ?? "null",
-    ) as typeof persistedActive | null;
-
-    expect(stored).toMatchObject({
+    expect(result.current.displaySeconds).toBe(1458);
+    expect(readActive("user-1")).toMatchObject({
       status: "paused",
       selectedBookId: "book-1",
       goalPages: 10,
       accumulatedSeconds: 42,
       muted: true,
+    });
+  });
+
+  it("não grava sessão quando o login chega sem foco persistido", async () => {
+    window.localStorage.removeItem("nosso-tbr:focus:active:user-1");
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(useUserStore.getState().user?.id).toBe("user-1");
+    });
+    await waitFor(() => expect(result.current.books).toHaveLength(1));
+
+    expect(result.current.status).toBe("idle");
+    expect(result.current.book).toBeNull();
+    expect(result.current.goalPages).toBeNull();
+    expect(readActive("user-1")).toBeNull();
+  });
+
+  it("restaura o tempo restante de um timer em andamento depois do login", async () => {
+    const now = Date.now();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        ...persistedActive,
+        status: "running",
+        startedAt: new Date(now - 30_000).toISOString(),
+        endsAt: new Date(now + 1_470_000).toISOString(),
+        accumulatedSeconds: 0,
+        muted: false,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("running");
+    });
+
+    expect(result.current.displaySeconds).toBeGreaterThan(1460);
+    expect(result.current.displaySeconds).toBeLessThanOrEqual(1470);
+    expect(readActive("user-1")?.status).toBe("running");
+  });
+
+  it("reabre o resumo de uma sessão finalizada depois do login", async () => {
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        ...persistedActive,
+        status: "finished",
+        accumulatedSeconds: 1500,
+        startedAt: "2026-01-01T12:00:00.000Z",
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.summary?.book?.id).toBe("book-1");
+    });
+
+    expect(result.current.status).toBe("finished");
+    expect(readActive("user-1")?.status).toBe("finished");
+  });
+
+  it("troca para a sessão do próximo leitor sem misturar o armazenamento", async () => {
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-2",
+      JSON.stringify(otherPersistedActive),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.book?.id).toBe("book-1");
+    });
+
+    act(() => {
+      useUserStore.getState().setSession(otherReader, "common_user");
+    });
+
+    await waitFor(() => {
+      expect(result.current.book?.id).toBe("book-2");
+    });
+
+    expect(result.current.goalPages).toBe(7);
+    expect(result.current.muted).toBe(false);
+    expect(result.current.status).toBe("paused");
+    expect(result.current.displaySeconds).toBe(1410);
+    expect(readActive("user-1")).toMatchObject({
+      selectedBookId: "book-1",
+      goalPages: 10,
+      accumulatedSeconds: 42,
+    });
+    expect(readActive("user-2")).toMatchObject({
+      selectedBookId: "book-2",
+      goalPages: 7,
+      accumulatedSeconds: 90,
+    });
+  });
+
+  it("não herda a sessão anterior quando o próximo leitor não tem foco salvo", async () => {
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.book?.id).toBe("book-1");
+    });
+
+    act(() => {
+      useUserStore.getState().setSession(otherReader, "common_user");
+    });
+
+    await waitFor(() => {
+      expect(result.current.books[0]?.id).toBe("book-2");
+    });
+
+    expect(result.current.book).toBeNull();
+    expect(result.current.goalPages).toBeNull();
+    expect(result.current.status).toBe("idle");
+    expect(readActive("user-1")?.selectedBookId).toBe("book-1");
+    expect(readActive("user-2")).toBeNull();
+  });
+
+  it("limpa a tela no logout e preserva a sessão persistida", async () => {
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.book?.id).toBe("book-1");
+    });
+
+    act(() => {
+      useUserStore.setState({ user: null });
+    });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("idle");
+    });
+
+    expect(result.current.book).toBeNull();
+    expect(result.current.goalPages).toBeNull();
+    expect(readActive("user-1")).toMatchObject({
+      status: "paused",
+      selectedBookId: "book-1",
+      goalPages: 10,
+      accumulatedSeconds: 42,
     });
   });
 });

@@ -402,6 +402,145 @@ describe("useFocusScreen", () => {
     expect(result.current.book).toBeNull();
   });
 
+  it("espera a busca pelo id antes de abrir o resumo quando o livro não vem na lista", async () => {
+    let resolveSelected: (value: { data: typeof book[]; total: number }) => void =
+      () => undefined;
+
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return new Promise<{ data: typeof book[]; total: number }>((resolve) => {
+            resolveSelected = resolve;
+          });
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.status).toBe("finished"));
+    await waitFor(() =>
+      expect(mockGetAll).toHaveBeenCalledWith(
+        expect.objectContaining({ bookId: "book-1" }),
+      ),
+    );
+
+    expect(result.current.booksLoading).toBe(true);
+    expect(result.current.summary).toBeNull();
+    expect(result.current.book).toBeNull();
+
+    await act(async () => {
+      resolveSelected({ data: [book], total: 1 });
+    });
+
+    await waitFor(() => expect(result.current.summary?.book?.id).toBe("book-1"));
+    expect(result.current.summary?.goalPages).toBe(10);
+    expect(result.current.booksError).toBe(false);
+  });
+
+  it("não abre o resumo em modo livre ao encerrar se a busca pelo id falhar", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          throw new Error("selected book failed");
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 90_000).toISOString();
+    const endsAt = new Date(Date.now() + 1_410_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 1500,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.canFinish).toBe(true));
+    await waitFor(() => expect(result.current.booksError).toBe(true));
+
+    act(() => {
+      result.current.onFinishSession();
+    });
+
+    expect(result.current.summary).toBeNull();
+    expect(result.current.status).toBe("finished");
+    expect(result.current.book).toBeNull();
+  });
+
+  it("abre o resumo em modo livre quando a busca pelo id confirma que o livro não existe", async () => {
+    mockGetAll.mockImplementation(
+      async (params?: { bookId?: string }) => {
+        if (params?.bookId === "book-1") {
+          return { data: [], total: 0 };
+        }
+
+        return { data: [], total: 49 };
+      },
+    );
+
+    const startedAt = new Date(Date.now() - 120_000).toISOString();
+    const endsAt = new Date(Date.now() - 60_000).toISOString();
+    window.localStorage.setItem(
+      "nosso-tbr:focus:active:user-1",
+      JSON.stringify({
+        mode: "timer",
+        status: "running",
+        startedAt,
+        endsAt,
+        accumulatedSeconds: 0,
+        durationSeconds: 60,
+        selectedBookId: "book-1",
+        goalPages: 10,
+        targetPage: 40,
+        muted: true,
+        updatedAt: startedAt,
+      }),
+    );
+
+    const { result } = renderHook(() => useFocusScreen(), { wrapper });
+
+    await waitFor(() => expect(result.current.summary).not.toBeNull());
+    expect(result.current.summary?.book).toBeNull();
+    expect(result.current.booksError).toBe(false);
+    expect(result.current.book).toBeNull();
+  });
+
   it("busca o livro da sessão quando ele não vem na primeira página", async () => {
     mockGetAll.mockImplementation(
       async (params?: { bookId?: string }) => {
