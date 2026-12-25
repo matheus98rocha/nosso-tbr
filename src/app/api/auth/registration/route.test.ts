@@ -80,6 +80,23 @@ describe("GET /api/auth/registration", () => {
     await expect(response.json()).resolves.toEqual({ mode: "invite" });
   });
 
+  it("mantém convites quando a tabela ainda não está no cache", async () => {
+    const route = await loadRoute(
+      settingsClient({
+        data: null,
+        error: {
+          message: "Could not find the table 'public.registration_settings'",
+          code: "PGRST205",
+        },
+      }),
+    );
+    const response = await route.GET();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    await expect(response.json()).resolves.toEqual({ mode: "invite" });
+  });
+
   it("devolve inscrições abertas", async () => {
     const route = await loadRoute(settingsClient({ data: { mode: "open" } }));
     const response = await route.GET();

@@ -31,12 +31,17 @@ describe("authors unique name migration", () => {
     expect(sql).toContain("keeper.rn = 1");
     expect(sql).toContain("duplicate.rn > 1");
     expect(sql).toContain("on conflict (book_id, author_id) do nothing");
+    expect(sql).toContain("select ba.book_id, d.keep_id");
+    expect(sql).toContain("set author_id = d.keep_id");
+    expect(sql).toContain("where a.id = d.drop_id");
+    expect(sql).toContain("where ba.author_id = d.drop_id");
     expect(insertCredits).toBeGreaterThan(-1);
     expect(deleteCredits).toBeGreaterThan(insertCredits);
     expect(updateBooks).toBeGreaterThan(deleteCredits);
     expect(deleteAuthors).toBeGreaterThan(updateBooks);
     expect(trimNames).toBeGreaterThan(deleteAuthors);
     expect(uniqueIndex).toBeGreaterThan(trimNames);
+    expect(sql.slice(uniqueIndex)).toContain("on public.authors");
     expect(sql.slice(uniqueIndex)).toContain(nameKey);
   });
 });

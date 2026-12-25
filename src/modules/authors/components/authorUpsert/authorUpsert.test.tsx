@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AuthorUpsert from "./authorUpsert";
@@ -55,6 +56,7 @@ describe("AuthorUpsert", () => {
   beforeEach(() => {
     createAuthor.mockReset();
     editAuthor.mockReset();
+    vi.mocked(toast.error).mockReset();
   });
 
   it("mantém o modal aberto e mostra o conflito de nome", async () => {
@@ -77,6 +79,28 @@ describe("AuthorUpsert", () => {
     expect(
       screen.getByRole("dialog", { name: "Cadastrar Novo Autor" }),
     ).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Já existe um autor com esse nome.");
+  });
+
+  it("mostra a falha genérica quando o erro não traz mensagem", async () => {
+    const user = userEvent.setup();
+    createAuthor.mockRejectedValue("falhou");
+    const { onOpenChange, onSuccess } = renderUpsert();
+
+    await user.type(
+      screen.getByPlaceholderText("Ex: Stephen King"),
+      "Clarice",
+    );
+    await user.click(screen.getByRole("button", { name: "Salvar Autor" }));
+
+    expect(
+      await screen.findByText("Não foi possível salvar o autor."),
+    ).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Não foi possível salvar o autor.",
+    );
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
     expect(onSuccess).not.toHaveBeenCalled();
   });

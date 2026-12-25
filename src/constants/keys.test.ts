@@ -199,6 +199,12 @@ describe("QUERY_KEYS.authors", () => {
     expect(QUERY_KEYS.authors.list(0, "")).not.toEqual(
       QUERY_KEYS.authors.list(1, ""),
     );
+    expect(QUERY_KEYS.authors.list(0, "", "name", true)).not.toEqual(
+      QUERY_KEYS.authors.list(0, "", "name", false),
+    );
+    expect(QUERY_KEYS.authors.list(0, "", "createdAt", true)).not.toEqual(
+      QUERY_KEYS.authors.list(0, "", "totalBooks", true),
+    );
   });
 });
 
