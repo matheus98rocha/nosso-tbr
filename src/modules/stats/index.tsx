@@ -8,7 +8,10 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getGenderLabel } from "@/constants/genders";
-import { ReadingRankingSection } from "@/modules/stats/components";
+import {
+  PersonalReadingRankingSection,
+  ReadingRankingSection,
+} from "@/modules/stats/components";
 import { useStatsClient } from "@/modules/stats/hooks/useStatsClient";
 import type {
   KpiCardProps,
@@ -132,6 +135,10 @@ export const StatsClient = memo(function StatsClient({
       />
 
       <ReadingRankingSection />
+
+      <PersonalReadingRankingSection kind="author" />
+
+      <PersonalReadingRankingSection kind="genre" />
     </div>
   );
 });

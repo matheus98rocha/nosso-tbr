@@ -149,3 +149,66 @@ describe("StatsService.getReadingLeaderboard", () => {
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("StatsService personal rankings", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("maps the author ranking for the signed-in reader", async () => {
+    const supabase = createSupabaseMock({
+      userId: "me",
+      leaderboardRows: [],
+    });
+    supabase.rpc.mockResolvedValue({
+      data: [
+        {
+          author_name: "Autor Longo",
+          books_read: 2,
+          total_pages: 2000,
+        },
+      ],
+      error: null,
+    });
+
+    const service = new StatsService(supabase as never);
+    const result = await service.getMyAuthorReadingRanking(2026);
+
+    expect(supabase.rpc).toHaveBeenCalledWith("get_my_author_reading_ranking", {
+      year_input: 2026,
+    });
+    expect(result).toEqual([
+      {
+        id: "Autor Longo",
+        label: "Autor Longo",
+        booksRead: 2,
+        totalPages: 2000,
+      },
+    ]);
+  });
+
+  it("maps genre values to labels", async () => {
+    const supabase = createSupabaseMock({
+      userId: "me",
+      leaderboardRows: [],
+    });
+    supabase.rpc.mockResolvedValue({
+      data: [
+        {
+          gender: "fantasy",
+          books_read: 2,
+          total_pages: 2000,
+        },
+      ],
+      error: null,
+    });
+
+    const service = new StatsService(supabase as never);
+    const result = await service.getMyGenreReadingRanking();
+
+    expect(supabase.rpc).toHaveBeenCalledWith("get_my_genre_reading_ranking", {
+      year_input: undefined,
+    });
+    expect(result[0]?.label).toBe("Fantasia");
+  });
+});

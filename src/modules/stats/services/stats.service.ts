@@ -6,6 +6,7 @@ import type { Database } from "../../../../database.types";
 import { StatsMapper } from "./mappers/stats.mapper";
 import {
   CollaborationStatsDomain,
+  PersonalReadingRankingBase,
   ReadingLeaderboardEntryDomain,
   StatsDomain,
 } from "../types/stats.types";
@@ -111,5 +112,49 @@ export class StatsService {
     return (data ?? [])
       .filter((row) => allowedIds.has(row.reader_id))
       .map(StatsMapper.toLeaderboardBase);
+  }
+
+  async getMyAuthorReadingRanking(
+    year?: number | null,
+  ): Promise<PersonalReadingRankingBase[]> {
+    const { data, error } = await this.supabase.rpc(
+      "get_my_author_reading_ranking",
+      {
+        year_input: year ?? undefined,
+      },
+    );
+
+    if (error) {
+      console.error("Supabase error:", {
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      throw error;
+    }
+
+    return (data ?? []).map(StatsMapper.toAuthorRankingBase);
+  }
+
+  async getMyGenreReadingRanking(
+    year?: number | null,
+  ): Promise<PersonalReadingRankingBase[]> {
+    const { data, error } = await this.supabase.rpc(
+      "get_my_genre_reading_ranking",
+      {
+        year_input: year ?? undefined,
+      },
+    );
+
+    if (error) {
+      console.error("Supabase error:", {
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      throw error;
+    }
+
+    return (data ?? []).map(StatsMapper.toGenreRankingBase);
   }
 }

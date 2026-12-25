@@ -17,6 +17,9 @@ vi.mock("@/modules/stats/hooks/useStatsClient", () => ({
 
 vi.mock("@/modules/stats/components", () => ({
   ReadingRankingSection: () => <div data-testid="reading-ranking-section" />,
+  PersonalReadingRankingSection: ({ kind }: { kind: string }) => (
+    <div data-testid={`personal-ranking-${kind}`} />
+  ),
 }));
 
 vi.mock("next/dynamic", () => ({
@@ -91,6 +94,8 @@ describe("StatsClient", () => {
     expect(screen.getByText("900")).toBeInTheDocument();
     expect(screen.queryByLabelText("Leitor")).not.toBeInTheDocument();
     expect(screen.getByTestId("reading-ranking-section")).toBeInTheDocument();
+    expect(screen.getByTestId("personal-ranking-author")).toBeInTheDocument();
+    expect(screen.getByTestId("personal-ranking-genre")).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(
       "Autor e gênero mais lidos consideram os livros que você concluiu e o número de páginas de cada um. É o autor e o gênero que você realmente mais leu.",
     );
