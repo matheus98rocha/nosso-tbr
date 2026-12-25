@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(5);
+SELECT plan(6);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -10,7 +10,8 @@ VALUES
 INSERT INTO public.authors (id, name)
 VALUES
   ('00000000-0000-4000-8000-000000000131', 'Autor Curto'),
-  ('00000000-0000-4000-8000-000000000132', 'Autor Longo');
+  ('00000000-0000-4000-8000-000000000132', 'Autor Longo'),
+  ('00000000-0000-4000-8000-000000000133', 'Autor Felipe');
 
 INSERT INTO public.books (
   id,
@@ -88,7 +89,7 @@ VALUES
   (
     '00000000-0000-4000-8000-000000000336',
     'Livro do Felipe',
-    '00000000-0000-4000-8000-000000000132',
+    '00000000-0000-4000-8000-000000000133',
     '00000000-0000-4000-8000-000000000032',
     5000,
     ARRAY['00000000-0000-4000-8000-000000000032']::uuid[],
@@ -164,12 +165,20 @@ SELECT set_config(
 
 SELECT is(
   (
-    SELECT author_name
+    SELECT author_name || ':' || books_read::text || ':' || total_pages::text
     FROM public.get_my_author_reading_ranking(NULL)
-    LIMIT 1
   ),
-  'Autor Longo',
+  'Autor Felipe:1:5000',
   'another signed-in reader only sees their own books'
+);
+
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM public.get_my_author_reading_ranking(NULL)
+  ),
+  1,
+  'another signed-in reader ranking has a single author'
 );
 
 SELECT * FROM finish();

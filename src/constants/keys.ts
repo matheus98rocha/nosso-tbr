@@ -83,10 +83,10 @@ export const QUERY_KEYS = {
       [...QUERY_KEYS.stats.all, "collaboration", reader] as const,
     leaderboard: (year: number | "all") =>
       [...QUERY_KEYS.stats.all, "leaderboard", year] as const,
-    authorRanking: (year: number | "all") =>
-      [...QUERY_KEYS.stats.all, "author-ranking", year] as const,
-    genreRanking: (year: number | "all") =>
-      [...QUERY_KEYS.stats.all, "genre-ranking", year] as const,
+    authorRanking: (reader: string, year: number | "all") =>
+      [...QUERY_KEYS.stats.all, "author-ranking", reader, year] as const,
+    genreRanking: (reader: string, year: number | "all") =>
+      [...QUERY_KEYS.stats.all, "genre-ranking", reader, year] as const,
   },
   bookFavorites: {
     all: ["bookFavorites"] as const,

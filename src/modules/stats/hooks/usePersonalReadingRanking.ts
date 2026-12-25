@@ -16,6 +16,7 @@ import {
   pageRankingRows,
   rankingPageCount,
 } from "@/modules/stats/utils/pageRankingRows";
+import { useUserStore } from "@/stores/userStore";
 
 const statsService = new StatsService();
 
@@ -27,11 +28,13 @@ export function usePersonalReadingRanking(kind: PersonalReadingRankingKind) {
   const [metric, setMetric] = useState<ReadingRankingMetric>("pages");
   const [page, setPage] = useState(0);
 
+  const userId = useUserStore((state) => state.user?.id);
   const yearKey = selectedYear ?? "all";
+  const readerKey = userId ?? "anonymous";
   const queryKey =
     kind === "author"
-      ? QUERY_KEYS.stats.authorRanking(yearKey)
-      : QUERY_KEYS.stats.genreRanking(yearKey);
+      ? QUERY_KEYS.stats.authorRanking(readerKey, yearKey)
+      : QUERY_KEYS.stats.genreRanking(readerKey, yearKey);
 
   const {
     data: baseRows,
@@ -46,8 +49,10 @@ export function usePersonalReadingRanking(kind: PersonalReadingRankingKind) {
       kind === "author"
         ? statsService.getMyAuthorReadingRanking(selectedYear)
         : statsService.getMyGenreReadingRanking(selectedYear),
-    staleTime: 1000 * 60 * 5,
+    enabled: Boolean(userId),
+    staleTime: 0,
     gcTime: 1000 * 60 * 10,
+    refetchOnMount: "always",
   });
 
   const ranked = useMemo(
@@ -69,8 +74,8 @@ export function usePersonalReadingRanking(kind: PersonalReadingRankingKind) {
 
   const yearOptions = useMemo(() => years ?? [], [years]);
   const isLoading = useMemo(
-    () => isLoadingBaseRows || isLoadingYears,
-    [isLoadingBaseRows, isLoadingYears],
+    () => !userId || isLoadingBaseRows || isLoadingYears,
+    [isLoadingBaseRows, isLoadingYears, userId],
   );
 
   const handleSelectYear = useCallback((year: number | undefined) => {

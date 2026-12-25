@@ -14,6 +14,11 @@ vi.mock("@/hooks/useReadingYears", () => ({
   useReadingYears: vi.fn(),
 }));
 
+vi.mock("@/stores/userStore", () => ({
+  useUserStore: (selector: (state: { user: { id: string } }) => unknown) =>
+    selector({ user: { id: "reader-1" } }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -77,6 +82,19 @@ describe("usePersonalReadingRanking", () => {
 
     expect(result.current.pageRows).toHaveLength(2);
     expect(result.current.pageRows.map((row) => row.rank)).toEqual([6, 7]);
+  });
+
+  it("separa o cache pelo leitor logado e atualiza ao abrir a tela", () => {
+    renderHook(() => usePersonalReadingRanking("author"));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: ["statistics", "author-ranking", "reader-1", "all"],
+        enabled: true,
+        staleTime: 0,
+        refetchOnMount: "always",
+      }),
+    );
   });
 
   it("volta para a primeira página ao trocar o período", () => {

@@ -232,6 +232,22 @@ describe("QUERY_KEYS.stats", () => {
       "all",
     ]);
   });
+
+  it("rankings pessoais incluem o leitor e o ano", () => {
+    const reader = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    expect(QUERY_KEYS.stats.authorRanking(reader, 2026)).toEqual([
+      ...QUERY_KEYS.stats.all,
+      "author-ranking",
+      reader,
+      2026,
+    ]);
+    expect(QUERY_KEYS.stats.genreRanking(reader, "all")).toEqual([
+      ...QUERY_KEYS.stats.all,
+      "genre-ranking",
+      reader,
+      "all",
+    ]);
+  });
 });
 
 describe("QUERY_KEYS.readingRecap", () => {
