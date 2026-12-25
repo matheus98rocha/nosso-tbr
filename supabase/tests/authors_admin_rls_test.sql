@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(6);
+SELECT plan(9);
 
 INSERT INTO public.users (id, display_name, email)
 VALUES
@@ -14,7 +14,35 @@ WHERE id = '00000000-0000-4000-8000-0000000000b1';
 INSERT INTO public.authors (id, name)
 VALUES
   ('00000000-0000-4000-8000-0000000001b1', 'Autor Original'),
-  ('00000000-0000-4000-8000-0000000001b2', 'Autor Sem Livro');
+  ('00000000-0000-4000-8000-0000000001b2', 'Autor Sem Livro'),
+  ('00000000-0000-4000-8000-0000000001b3', 'Autor de Livro Solo');
+
+INSERT INTO public.books (
+  id,
+  title,
+  author_id,
+  chosen_by,
+  pages,
+  readers,
+  status,
+  user_id
+)
+VALUES (
+  '00000000-0000-4000-8000-0000000002b3',
+  'Livro solo oculto',
+  '00000000-0000-4000-8000-0000000001b3',
+  '00000000-0000-4000-8000-0000000000b2',
+  180,
+  ARRAY['00000000-0000-4000-8000-0000000000b2']::uuid[],
+  'reading',
+  '00000000-0000-4000-8000-0000000000b2'
+);
+
+INSERT INTO public.book_authors (book_id, author_id)
+VALUES (
+  '00000000-0000-4000-8000-0000000002b3',
+  '00000000-0000-4000-8000-0000000001b3'
+);
 
 CREATE OR REPLACE FUNCTION pg_temp.authors_as(
   p_user uuid,
@@ -113,6 +141,43 @@ SELECT is(
   ),
   'Autor Revisado',
   'admin rename is persisted'
+);
+
+SELECT is(
+  pg_temp.authors_as(
+    '00000000-0000-4000-8000-0000000000b1',
+    $sql$
+      DELETE FROM public.authors
+      WHERE id = '00000000-0000-4000-8000-0000000001b3'
+    $sql$
+  ),
+  'ok',
+  'admin delete of author linked to a hidden solo book does not raise'
+);
+
+RESET ROLE;
+
+SELECT is(
+  (
+    SELECT count(*)::integer
+    FROM public.authors
+    WHERE id = '00000000-0000-4000-8000-0000000001b3'
+  ),
+  1,
+  'admin cannot delete an author referenced only by a hidden solo book'
+);
+
+SELECT is(
+  pg_temp.authors_as(
+    '00000000-0000-4000-8000-0000000000b2',
+    $sql$
+      SELECT public.author_has_book_references(
+        '00000000-0000-4000-8000-0000000001b3'
+      )
+    $sql$
+  ),
+  '42501',
+  'common user cannot probe hidden author references'
 );
 
 SELECT * FROM finish();

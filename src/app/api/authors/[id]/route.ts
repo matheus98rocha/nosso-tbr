@@ -1,6 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+
 import { requireAdmin } from "@/app/api/_utils/requireAdmin";
+import { createClient } from "@/lib/supabase/server";
+
 import { authorNameBody, DUPLICATE_AUTHOR_MESSAGE } from "../authorName";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -50,38 +52,20 @@ export async function DELETE(_request: Request, ctx: Ctx) {
   const auth = await requireAdmin(supabase);
   if (auth.errorResponse) return auth.errorResponse;
 
-  const { data: bookRef, error: bErr } = await supabase
-    .from("books")
-    .select("id")
-    .eq("author_id", id)
-    .limit(1)
-    .maybeSingle();
+  const { data: deleted, error: deleteErr } = await supabase.rpc(
+    "delete_unused_author",
+    { p_author_id: id },
+  );
 
-  if (bErr) {
-    return NextResponse.json({ error: bErr.message }, { status: 500 });
+  if (deleteErr) {
+    return NextResponse.json({ error: deleteErr.message }, { status: 500 });
   }
 
-  const { data: baRef, error: baErr } = await supabase
-    .from("book_authors")
-    .select("author_id")
-    .eq("author_id", id)
-    .limit(1)
-    .maybeSingle();
-
-  if (baErr) {
-    return NextResponse.json({ error: baErr.message }, { status: 500 });
-  }
-
-  if (bookRef || baRef) {
+  if (!deleted) {
     return NextResponse.json(
       { error: "Autor ainda referenciado por livros." },
       { status: 403 },
     );
-  }
-
-  const { error } = await supabase.from("authors").delete().eq("id", id);
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true as const });
