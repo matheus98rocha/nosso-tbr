@@ -89,6 +89,8 @@ describe("StatsClient", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("900")).toBeInTheDocument();
+    expect(screen.getByText("Author")).toBeInTheDocument();
+    expect(screen.getByText("Ficção")).toBeInTheDocument();
     expect(screen.queryByLabelText("Leitor")).not.toBeInTheDocument();
     expect(screen.getByTestId("reading-ranking-section")).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(

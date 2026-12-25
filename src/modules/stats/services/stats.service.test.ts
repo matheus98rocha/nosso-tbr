@@ -56,6 +56,72 @@ function createSupabaseMock(opts: {
   };
 }
 
+const yearlyStatsRow = {
+  year: 2026,
+  total_books: 2,
+  most_read_author: "Autor Longo",
+  most_read_genre: "fantasy",
+  total_pages: 2000,
+  most_productive_month: "December",
+  longest_book_title: "Longo 1",
+  longest_book_pages: 1000,
+  avg_pages_per_book: 1000,
+};
+
+describe("StatsService.getByReader", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("maps the page-ranked author and genre from the stats rpc", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [yearlyStatsRow],
+      error: null,
+    });
+    const service = new StatsService({ rpc } as never);
+
+    await expect(service.getByReader("reader-1")).resolves.toEqual([
+      {
+        year: 2026,
+        totalBooks: 2,
+        mostReadAuthor: "Autor Longo",
+        mostReadGenre: "fantasy",
+        totalPages: 2000,
+        mostProductiveMonth: "December",
+        longestBookTitle: "Longo 1",
+        longestBookPages: 1000,
+        avgPagesPerBook: 1000,
+      },
+    ]);
+    expect(rpc).toHaveBeenCalledWith("get_reading_stats_by_reader", {
+      reader_input: "reader-1",
+    });
+  });
+
+  it("returns empty when the stats rpc payload is null", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: null,
+    });
+    const service = new StatsService({ rpc } as never);
+
+    await expect(service.getByReader("reader-1")).resolves.toEqual([]);
+  });
+
+  it("throws when the stats rpc fails", async () => {
+    const rpcError = { message: "stats failed" };
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: rpcError,
+    });
+    const service = new StatsService({ rpc } as never);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(service.getByReader("reader-1")).rejects.toEqual(rpcError);
+    consoleError.mockRestore();
+  });
+});
+
 describe("StatsService.getReadingLeaderboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
